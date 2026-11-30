@@ -1,0 +1,211 @@
+/* === FOND & TYPOGRAPHIE === */
+.root {
+    -fx-font-family: "Segoe UI", "Inter", system-ui, sans-serif;
+    -fx-background-color: #F7F9F8;
+}
+
+/* === SIDEBAR VERT FONCÉ (Design Figma Desktop) === */
+.sidebar {
+    -fx-background-color: #094D3B;
+    -fx-padding: 25 16 25 16;
+}
+
+.logo-title {
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+
+.logo-subtitle {
+    -fx-text-fill: #A7D1C5;
+    -fx-font-size: 12px;
+}
+
+.nav-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: #D1E2DD;
+    -fx-font-size: 14px;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 12 16;
+    -fx-background-radius: 10;
+    -fx-cursor: hand;
+}
+
+.nav-btn:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.12);
+    -fx-text-fill: #FFFFFF;
+}
+
+.nav-btn-active {
+    -fx-background-color: #14745B;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 12 16;
+    -fx-background-radius: 10;
+}
+
+/* === CARTES BLANCHES FIGMA === */
+.card {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 14;
+    -fx-border-color: #E6ECEA;
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+    -fx-padding: 20;
+    -fx-effect: dropshadow(three-pass-box, rgba(9, 77, 59, 0.05), 12, 0, 0, 4);
+}
+
+.section-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #094D3B;
+}
+
+.field-label {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #374151;
+}
+
+/* === CHAMPS DE SAISIE === */
+.text-field, .combo-box {
+    -fx-background-color: #F9FAFB;
+    -fx-border-color: #D1D5DB;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 9 12;
+    -fx-font-size: 13px;
+}
+
+.text-field:focused, .combo-box:focused {
+    -fx-border-color: #0E7C5B;
+    -fx-background-color: #FFFFFF;
+}
+
+/* === BOUTONS FIGMA AGRIFLEX === */
+.btn-primary {
+    -fx-background-color: #0E7C5B;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-padding: 10 18;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+.btn-primary:hover { -fx-background-color: #095C43; }
+
+.btn-secondary {
+    -fx-background-color: #E6F6F0;
+    -fx-text-fill: #094D3B;
+    -fx-border-color: #0E7C5B;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-padding: 10 18;
+    -fx-cursor: hand;
+}
+.btn-secondary:hover { -fx-background-color: #D1EFE4; }
+
+.btn-danger {
+    -fx-background-color: #FEE2E2;
+    -fx-text-fill: #B91C1C;
+    -fx-border-color: #FCA5A5;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-padding: 10 16;
+    -fx-cursor: hand;
+}
+.btn-danger:hover { -fx-background-color: #FECACA; }
+
+.btn-danger-solid {
+    -fx-background-color: #DC2626;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-padding: 10 16;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+
+/* === CARTES COMPÉTENCES VISUELLES === */
+.skill-card {
+    -fx-background-color: #F7F9F8;
+    -fx-border-color: #D1E2DD;
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-text-fill: #094D3B;
+    -fx-cursor: hand;
+}
+.skill-card:hover {
+    -fx-background-color: #E6F6F0;
+    -fx-border-color: #0E7C5B;
+}
+
+/* === TABLEVIEW & LISTVIEW === */
+.table-view {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #E6ECEA;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+}
+.table-view .column-header-background {
+    -fx-background-color: #F0F5F3;
+}
+.table-view .column-header .label {
+    -fx-text-fill: #094D3B;
+    -fx-font-weight: bold;
+}
+/* === PAGE D'ACCUEIL (LANDING PAGE) === */
+.navbar {
+    -fx-background-color: #FFFFFF;
+    -fx-padding: 15 40;
+    -fx-border-color: #E6ECEA;
+    -fx-border-width: 0 0 1 0;
+}
+
+.nav-link {
+    -fx-background-color: transparent;
+    -fx-text-fill: #374151;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+.nav-link:hover { -fx-text-fill: #0E7C5B; }
+
+.hero-section {
+    -fx-background-color: linear-gradient(to right, #094D3B 0%, #14634E 60%, #1F7A60 100%);
+    -fx-padding: 60 60;
+}
+
+.btn-hero-outline {
+    -fx-background-color: transparent;
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: #FFFFFF;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+    -fx-padding: 12 24;
+    -fx-cursor: hand;
+}
+.btn-hero-outline:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.15);
+}
+/* === BACKGROUND IMAGE HERO SECTION === */
+.hero-with-image {
+    -fx-background-image: url("/images/hero.jpg");
+    -fx-background-size: cover;
+    -fx-background-position: center center;
+}
+
+.hero-overlay {
+    -fx-background-color: linear-gradient(to right, rgba(9, 77, 59, 0.90) 0%, rgba(9, 77, 59, 0.65) 55%, rgba(9, 77, 59, 0.25) 100%);
+    -fx-padding: 60 60;
+}

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane prefWidth="1050.0" prefHeight="680.0" stylesheets="@style.css"
+            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.agriflex.projet.controller.AccueilController">
+
+    <!-- NAVBAR EN HAUT -->
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="25.0" style="-fx-background-color: white; -fx-padding: 15 40; -fx-border-color: #E5E7EB; -fx-border-width: 0 0 1 0;">
+            <HBox alignment="CENTER_LEFT" spacing="10.0" onMouseClicked="#handleRetourAccueil" style="-fx-cursor: hand;">
+                <Label text="🌿" style="-fx-background-color: #E6F6F0; -fx-padding: 6 10; -fx-background-radius: 8; -fx-font-size: 16px;"/>
+                <Label text="AgriFlex" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #094D3B;"/>
+            </HBox>
+
+            <Region HBox.hgrow="ALWAYS"/>
+
+            <Button text="Se connecter" onAction="#handleAllerLogin"
+                    style="-fx-background-color: #2E7D32; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 9 20; -fx-background-radius: 8; -fx-cursor: hand;"/>
+        </HBox>
+    </top>
+
+    <!-- CONTENU PRINCIPAL -->
+    <center>
+        <ScrollPane fitToWidth="true" style="-fx-background-color: transparent; -fx-background: #F8FAFC;">
+            <VBox spacing="35.0" style="-fx-background-color: #F8FAFC;">
+
+                <!-- SECTION 1 : HERO BLANC + STATS -->
+                <HBox alignment="CENTER" spacing="40.0" style="-fx-background-color: white; -fx-padding: 45 60;">
+                    <VBox spacing="16.0" maxWidth="480.0" HBox.hgrow="ALWAYS">
+                        <Label text="À propos d’AgriFlex :&#10;Digitaliser le travail agricole" wrapText="true"
+                               style="-fx-font-size: 34px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
+                        <Label text="La plateforme qui connecte les ouvriers agricoles et les exploitations en toute simplicité et transparence."
+                               wrapText="true" style="-fx-font-size: 15px; -fx-text-fill: #64748B; -fx-line-spacing: 3;"/>
+                        <HBox spacing="12.0">
+                            <padding><Insets top="8.0"/></padding>
+                            <Button text="Créer mon compte" onAction="#handleAllerInscription"
+                                    style="-fx-background-color: #16A34A; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 11 22; -fx-background-radius: 8; -fx-cursor: hand;"/>
+                            <Button text=" Retour à l'accueil" onAction="#handleRetourAccueil"
+                                    style="-fx-background-color: #F1F5F9; -fx-text-fill: #334155; -fx-font-weight: bold; -fx-padding: 11 20; -fx-background-radius: 8; -fx-cursor: hand;"/>
+                        </HBox>
+                    </VBox>
+
+                    <!-- CARTE STATISTIQUES À DROITE -->
+                    <StackPane style="-fx-background-color: #EAF2E8; -fx-padding: 22 35; -fx-background-radius: 18;">
+                        <VBox alignment="CENTER" spacing="18.0"
+                              style="-fx-background-color: white; -fx-padding: 25 35; -fx-background-radius: 14; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 12, 0, 0, 4);">
+                            <Label text="🌿" style="-fx-background-color: #E6F6F0; -fx-padding: 10 14; -fx-background-radius: 10; -fx-font-size: 22px;"/>
+                            <HBox alignment="CENTER" spacing="25.0">
+                                <VBox alignment="CENTER" spacing="3.0">
+                                    <Label text="1 200+" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
+                                    <Label text="Profils" style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
+                                </VBox>
+                                <Separator orientation="VERTICAL" prefHeight="35.0"/>
+                                <VBox alignment="CENTER" spacing="3.0">
+                                    <Label text="300+" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
+                                    <Label text="Exploitations" style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
+                                </VBox>
+                                <Separator orientation="VERTICAL" prefHeight="35.0"/>
+                                <VBox alignment="CENTER" spacing="3.0">
+                                    <Label text="24/7" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
+                                    <Label text="Support" style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
+                                </VBox>
+                            </HBox>
+                        </VBox>
+                    </StackPane>
+                </HBox>
+
+                <!-- SECTION 2 : COMMENT AGRIFLEX SIMPLIFIE LE RECRUTEMENT -->
+                <VBox spacing="20.0" style="-fx-padding: 0 60 40 60;">
+                    <VBox spacing="18.0"
+                          style="-fx-background-color: white; -fx-padding: 35; -fx-background-radius: 16; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.04), 15, 0, 0, 4);">
+                        <Label text="Comment AgriFlex simplifie le recrutement agricole"
+                               style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
+                        <Label text="Une plateforme pensée pour fluidifier les missions, renforcer la confiance et faciliter la gestion quotidienne des équipes."
+                               style="-fx-font-size: 14px; -fx-text-fill: #64748B;"/>
+
+                        <HBox spacing="20.0">
+                            <!-- Carte 1 -->
+                            <VBox spacing="10.0" HBox.hgrow="ALWAYS" prefWidth="280.0"
+                                  style="-fx-background-color: #F8FAFC; -fx-padding: 22; -fx-background-radius: 12;">
+                                <Label text="🔍" style="-fx-background-color: #E6F6F0; -fx-padding: 8 11; -fx-background-radius: 8; -fx-font-size: 16px;"/>
+                                <Label text="Recherche ciblée" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
+                                <Label text="Trouvez rapidement les profils adaptés à vos missions, vos régions et vos contraintes opérationnelles."
+                                       wrapText="true" style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
+                            </VBox>
+
+                            <!-- Carte 2 -->
+                            <VBox spacing="10.0" HBox.hgrow="ALWAYS" prefWidth="280.0"
+                                  style="-fx-background-color: #F8FAFC; -fx-padding: 22; -fx-background-radius: 12;">
+                                <Label text="👥" style="-fx-background-color: #E6F6F0; -fx-padding: 8 11; -fx-background-radius: 8; -fx-font-size: 16px;"/>
+                                <Label text="Équipes fiables" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
+                                <Label text="Accédez à une communauté active d'ouvriers agricoles prêts à rejoindre vos équipes sur le terrain."
+                                       wrapText="true" style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
+                            </VBox>
+
+                            <!-- Carte 3 -->
+                            <VBox spacing="10.0" HBox.hgrow="ALWAYS" prefWidth="280.0"
+                                  style="-fx-background-color: #F8FAFC; -fx-padding: 22; -fx-background-radius: 12;">
+                                <Label text="🕒" style="-fx-background-color: #E6F6F0; -fx-padding: 8 11; -fx-background-radius: 8; -fx-font-size: 16px;"/>
+                                <Label text="Gestion fluide" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
+                                <Label text="Organisez vos missions, vos plannings et vos échanges avec une interface claire et intuitive."
+                                       wrapText="true" style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
+                            </VBox>
+                        </HBox>
+                    </VBox>
+                </VBox>
+
+            </VBox>
+        </ScrollPane>
+    </center>
+</BorderPane>

@@ -15,10 +15,10 @@ public class App extends Application {
             System.out.println("Connexion MySQL validée avec succès !");
         }
 
-        FXMLLoader loader = new FXMLLoader(getClass().getResource("/login.fxml"));
+        FXMLLoader loader = new FXMLLoader(getClass().getResource("/accueil.fxml"));
         Parent root = loader.load();
 
-        stage.setTitle("AgriFlex — Connexion");
+        stage.setTitle("AgriFlex — Accueil");
         stage.setScene(new Scene(root));
         stage.show();
     }

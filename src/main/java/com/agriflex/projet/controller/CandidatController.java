@@ -11,25 +11,37 @@ import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.control.*;
+import javafx.scene.layout.VBox;
 
 import java.io.File;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class CandidatController {
 
     @FXML private Label lblNomCandidat;
-    @FXML private Label lblStatutActuel;
+    @FXML private Label lblSousTitreHeader;
+
+    @FXML private Button btnNavMissions;
+    @FXML private Button btnNavProfil;
+    @FXML private VBox paneMissions;
+    @FXML private VBox paneProfil;
+
     @FXML private ComboBox<Region> cbRegion;
     @FXML private TextField txtCompetenceLibre;
     @FXML private ListView<String> listCompetences;
 
     @FXML private TableView<Affectation> tableAffectations;
     @FXML private TableColumn<Affectation, Integer> colIdAffectation;
-    @FXML private TableColumn<Affectation, Integer> colIdMission;
-    @FXML private TableColumn<Affectation, LocalDate> colDateProp;
+    @FXML private TableColumn<Affectation, String> colTitreMission;
+    @FXML private TableColumn<Affectation, String> colLieuMission;
+    @FXML private TableColumn<Affectation, String> colDateHoraire;
     @FXML private TableColumn<Affectation, String> colStatutOffre;
 
     @FXML private Button btnEnregistrerAudio;
@@ -45,26 +57,80 @@ public class CandidatController {
 
     private Travailleur travailleurActuel;
     private Disponibilite disponibiliteActuelle;
+    private final Map<Integer, String[]> infosMissionsCache = new HashMap<>();
 
     private final AudioService audioService = new AudioService();
     private String cheminFichierAudio;
+    private final List<Competence> competencesActuelles = new ArrayList<>();
 
     @FXML
     public void initialize() {
         colIdAffectation.setCellValueFactory(data -> new SimpleObjectProperty<>(data.getValue().getIdAffectation()));
-        colIdMission.setCellValueFactory(data -> new SimpleObjectProperty<>(data.getValue().getIdMission()));
-        colDateProp.setCellValueFactory(data -> new SimpleObjectProperty<>(data.getValue().getDateProposition()));
+
+        colTitreMission.setCellValueFactory(data -> {
+            String[] info = getInfosMission(data.getValue().getIdMission());
+            return new SimpleStringProperty(info[0]);
+        });
+
+        colLieuMission.setCellValueFactory(data -> {
+            String[] info = getInfosMission(data.getValue().getIdMission());
+            return new SimpleStringProperty(info[1]);
+        });
+
+        colDateHoraire.setCellValueFactory(data -> {
+            String[] info = getInfosMission(data.getValue().getIdMission());
+            String dateHoraire = info[2];
+            if (dateHoraire == null || dateHoraire.isBlank()) {
+                dateHoraire = data.getValue().getDateProposition() != null
+                        ? "Proposée le " + data.getValue().getDateProposition()
+                        : "À définir";
+            }
+            return new SimpleStringProperty(dateHoraire);
+        });
+
         colStatutOffre.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getStatut()));
         cbRegion.setItems(FXCollections.observableArrayList(regionDAO.findAll()));
+
+        handleAfficherMissions();
     }
 
-    /**
-     * Appelée par LoginController après validation OTP réussie
-     */
-    public void initData(Utilisateur user) {
-        lblNomCandidat.setText("Bienvenue, " + user.getNom() + " " + user.getPrenom());
+    // ==================== NAVIGATION SIDEBAR ====================
 
-        // Récupérer ou créer automatiquement la fiche Travailleur liée à cet Utilisateur
+    @FXML
+    private void handleAfficherMissions() {
+        paneMissions.setVisible(true);
+        paneMissions.setManaged(true);
+        paneProfil.setVisible(false);
+        paneProfil.setManaged(false);
+
+        btnNavMissions.getStyleClass().setAll("nav-btn-active");
+        btnNavProfil.getStyleClass().setAll("nav-btn");
+        if (lblSousTitreHeader != null) {
+            lblSousTitreHeader.setText("Consultez vos propositions de missions et gérez votre disponibilité");
+        }
+    }
+
+    @FXML
+    private void handleAfficherProfil() {
+        paneProfil.setVisible(true);
+        paneProfil.setManaged(true);
+        paneMissions.setVisible(false);
+        paneMissions.setManaged(false);
+
+        btnNavProfil.getStyleClass().setAll("nav-btn-active");
+        btnNavMissions.getStyleClass().setAll("nav-btn");
+        if (lblSousTitreHeader != null) {
+            lblSousTitreHeader.setText("Gérez votre présentation vocale et vos compétences agricoles");
+        }
+    }
+
+    // ==================== CHARGEMENT DONNÉES CANDIDAT ====================
+
+    public void initData(Utilisateur user) {
+        if (lblNomCandidat != null) {
+            lblNomCandidat.setText("Bonjour, " + user.getPrenom() + " " + user.getNom());
+        }
+
         this.travailleurActuel = travailleurDAO.findByUtilisateurId(user.getIdUtilisateur());
         if (this.travailleurActuel == null) {
             Travailleur nouveau = new Travailleur(user.getIdUtilisateur(), null, "", "", "Disponible", true);
@@ -72,7 +138,6 @@ public class CandidatController {
             this.travailleurActuel = travailleurDAO.findByUtilisateurId(user.getIdUtilisateur());
         }
 
-        // Sélectionner la région actuelle du travailleur si déjà enregistrée
         if (travailleurActuel != null && travailleurActuel.getIdRegion() != null) {
             Region r = regionDAO.findById(travailleurActuel.getIdRegion());
             if (r != null) {
@@ -80,7 +145,6 @@ public class CandidatController {
             }
         }
 
-        // Initialiser le chemin du fichier audio du candidat
         int idCand = (travailleurActuel != null) ? travailleurActuel.getIdCandidat() : 1;
         this.cheminFichierAudio = "audio_profils/candidat_" + idCand + ".wav";
         if (lblStatutAudio != null && new File(cheminFichierAudio).exists()) {
@@ -93,6 +157,36 @@ public class CandidatController {
         chargerAffectations();
     }
 
+    private String[] getInfosMission(int idMission) {
+        if (infosMissionsCache.containsKey(idMission)) {
+            return infosMissionsCache.get(idMission);
+        }
+        String[] result = new String[]{"Mission #" + idMission, "Non précisée", ""};
+        String sql = "SELECT m.*, r.nom_region FROM mission m LEFT JOIN region r ON m.id_region = r.id_region WHERE m.id_mission = ?";
+        Connection conn = Singleton.getConnection();
+        if (conn != null) {
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, idMission);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        String titre = rs.getString("titre");
+                        String region = rs.getString("nom_region");
+                        String dateDebut = rs.getString("date_debut");
+                        String dateFin = rs.getString("date_fin");
+                        result[0] = (titre != null && !titre.isBlank()) ? titre : "Mission #" + idMission;
+                        result[1] = (region != null && !region.isBlank()) ? region : "Maroc";
+                        if (dateDebut != null) {
+                            result[2] = "Du " + dateDebut + (dateFin != null ? " au " + dateFin : "") + " (08h00 - 16h00)";
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        infosMissionsCache.put(idMission, result);
+        return result;
+    }
+
     private void chargerDisponibilite() {
         if (travailleurActuel == null) return;
         int idCandidat = travailleurActuel.getIdCandidat();
@@ -100,7 +194,6 @@ public class CandidatController {
 
         if (!disps.isEmpty()) {
             disponibiliteActuelle = disps.get(0);
-            mettreAJourBadgeStatut(disponibiliteActuelle.getStatut());
         } else {
             Disponibilite nouvelle = new Disponibilite(
                     idCandidat, LocalDate.now(), LocalDate.now().plusMonths(3), "Disponible"
@@ -110,16 +203,6 @@ public class CandidatController {
             if (!recharge.isEmpty()) {
                 disponibiliteActuelle = recharge.get(0);
             }
-            mettreAJourBadgeStatut("Disponible");
-        }
-    }
-
-    private void mettreAJourBadgeStatut(String statut) {
-        lblStatutActuel.setText(statut);
-        if ("Disponible".equalsIgnoreCase(statut)) {
-            lblStatutActuel.setStyle("-fx-background-color: #e8f5e9; -fx-text-fill: #2e7d32; -fx-padding: 5 12; -fx-background-radius: 15; -fx-font-weight: bold;");
-        } else {
-            lblStatutActuel.setStyle("-fx-background-color: #ffebee; -fx-text-fill: #c62828; -fx-padding: 5 12; -fx-background-radius: 15; -fx-font-weight: bold;");
         }
     }
 
@@ -127,12 +210,9 @@ public class CandidatController {
     private void handleSetDisponible() {
         if (disponibiliteActuelle != null) {
             disponibiliteActuelle.setStatut("Disponible");
-            if (disponibiliteDAO.update(disponibiliteActuelle)) {
-                mettreAJourBadgeStatut("Disponible");
-                if (travailleurActuel != null) {
-                    travailleurActuel.setDisponibilite("Disponible");
-                    travailleurDAO.update(travailleurActuel);
-                }
+            if (disponibiliteDAO.update(disponibiliteActuelle) && travailleurActuel != null) {
+                travailleurActuel.setDisponibilite("Disponible");
+                travailleurDAO.update(travailleurActuel);
             }
         }
     }
@@ -141,12 +221,9 @@ public class CandidatController {
     private void handleSetIndisponible() {
         if (disponibiliteActuelle != null) {
             disponibiliteActuelle.setStatut("Indisponible");
-            if (disponibiliteDAO.update(disponibiliteActuelle)) {
-                mettreAJourBadgeStatut("Indisponible");
-                if (travailleurActuel != null) {
-                    travailleurActuel.setDisponibilite("Indisponible");
-                    travailleurDAO.update(travailleurActuel);
-                }
+            if (disponibiliteDAO.update(disponibiliteActuelle) && travailleurActuel != null) {
+                travailleurActuel.setDisponibilite("Indisponible");
+                travailleurDAO.update(travailleurActuel);
             }
         }
     }
@@ -162,15 +239,20 @@ public class CandidatController {
         }
     }
 
-    @FXML private void handleAddTomates() { ajouterCompetence("Récolte de tomates", "Compétence sélectionnée via icône"); }
-    @FXML private void handleAddAgrumes() { ajouterCompetence("Cueillette des agrumes", "Compétence sélectionnée via icône"); }
-    @FXML private void handleAddTracteur() { ajouterCompetence("Conduite de tracteur", "Compétence sélectionnée via icône"); }
+    // ==================== COMPÉTENCES PAR ICÔNES ====================
+
+    @FXML private void handleAddTomates() { ajouterCompetence("🍅 Récolte de tomates", "Serres & plein champ"); }
+    @FXML private void handleAddAgrumes() { ajouterCompetence("🍊 Cueillette des agrumes", "Oranges, clémentines..."); }
+    @FXML private void handleAddTracteur() { ajouterCompetence("🚜 Conduite de tracteur", "Labour & transport"); }
+    @FXML private void handleAddIrrigation() { ajouterCompetence("💧 Système d'irrigation", "Goutte-à-goutte"); }
+    @FXML private void handleAddTaille() { ajouterCompetence("✂ Taille & Entretien", "Arbres fruitiers & vignes"); }
+    @FXML private void handleAddPlantation() { ajouterCompetence("🌱 Semis & Plantation", "Maraîchage & pépinière"); }
 
     @FXML
     private void handleAddCompetenceLibre() {
         String nom = txtCompetenceLibre.getText().trim();
         if (!nom.isEmpty()) {
-            ajouterCompetence(nom, "Saisie manuelle");
+            ajouterCompetence("🌾 " + nom, "Saisie manuelle");
             txtCompetenceLibre.clear();
         }
     }
@@ -185,11 +267,27 @@ public class CandidatController {
 
     private void chargerCompetences() {
         if (travailleurActuel == null) return;
+        competencesActuelles.clear();
+        competencesActuelles.addAll(competenceDAO.getByTravailleur(travailleurActuel.getIdCandidat()));
+
         ObservableList<String> items = FXCollections.observableArrayList();
-        for (Competence c : competenceDAO.getByTravailleur(travailleurActuel.getIdCandidat())) {
-            items.add("✔ " + c.getNomCompetence());
+        for (Competence c : competencesActuelles) {
+            items.add("✔  " + c.getNomCompetence());
         }
         listCompetences.setItems(items);
+    }
+
+    @FXML
+    private void handleSupprimerCompetence() {
+        int index = listCompetences.getSelectionModel().getSelectedIndex();
+        if (index < 0 || index >= competencesActuelles.size()) {
+            afficherAlerte("Sélection requise", "Veuillez sélectionner une compétence dans la liste pour la supprimer.");
+            return;
+        }
+        Competence cible = competencesActuelles.get(index);
+        if (competenceDAO.delete(cible.getIdCompetence())) {
+            chargerCompetences();
+        }
     }
 
     // ==================== PROFIL AUDIO / NOTE VOCALE ====================
@@ -218,7 +316,6 @@ public class CandidatController {
         btnArreterAudio.setDisable(true);
         lblStatutAudio.setText("Note vocale enregistrée avec succès ✅");
         lblStatutAudio.setStyle("-fx-text-fill: #2e7d32; -fx-font-weight: bold;");
-
         sauvegarderCheminAudioEnBase(cheminFichierAudio);
     }
 
@@ -277,7 +374,7 @@ public class CandidatController {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/login.fxml"));
             javafx.scene.Parent root = loader.load();
-            javafx.stage.Stage stage = (javafx.stage.Stage) lblNomCandidat.getScene().getWindow();
+            javafx.stage.Stage stage = (javafx.stage.Stage) btnNavMissions.getScene().getWindow();
             stage.setTitle("AgriFlex — Connexion");
             stage.setScene(new javafx.scene.Scene(root));
             stage.centerOnScreen();
