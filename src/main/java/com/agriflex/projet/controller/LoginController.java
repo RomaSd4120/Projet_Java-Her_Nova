@@ -76,17 +76,29 @@ public class LoginController {
                 afficherAlerte(Alert.AlertType.INFORMATION, "Succès",
                         "Bienvenue " + nomAffichage + " !");
 
-                FXMLLoader loader = new FXMLLoader(getClass().getResource("/espace_candidat.fxml"));
-                Parent root = loader.load();
-
-                CandidatController controller = loader.getController();
-                if (utilisateurEnCours != null) {
-                    controller.initData(utilisateurEnCours);
-                }
+                String role = (utilisateurEnCours != null && utilisateurEnCours.getRole() != null)
+                        ? utilisateurEnCours.getRole().toUpperCase()
+                        : "CANDIDAT";
 
                 Stage stage = (Stage) txtCodeOtp.getScene().getWindow();
-                stage.setScene(new Scene(root));
-                stage.setTitle("AgriFlex — Espace Candidat");
+
+                if (role.contains("RECRUTEUR") || role.contains("ENTREPRISE") || role.contains("ADMIN")) {
+                    FXMLLoader loader = new FXMLLoader(getClass().getResource("/espace_recruteur.fxml"));
+                    Parent root = loader.load();
+                    MissionController controller = loader.getController();
+                    controller.initData(utilisateurEnCours);
+                    stage.setScene(new Scene(root));
+                    stage.setTitle("AgriFlex — Espace Recruteur");
+                } else {
+                    FXMLLoader loader = new FXMLLoader(getClass().getResource("/espace_candidat.fxml"));
+                    Parent root = loader.load();
+                    CandidatController controller = loader.getController();
+                    if (utilisateurEnCours != null) {
+                        controller.initData(utilisateurEnCours);
+                    }
+                    stage.setScene(new Scene(root));
+                    stage.setTitle("AgriFlex — Espace Candidat");
+                }
                 stage.centerOnScreen();
                 stage.show();
             } else {

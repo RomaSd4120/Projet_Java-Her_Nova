@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane prefHeight="760.0" prefWidth="1240.0" style="-fx-background-color: #F8FAFC;"
+            xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.agriflex.projet.controller.MissionController">
+
+    <!-- SIDEBAR SOMBRE -->
+    <left>
+        <VBox prefWidth="240.0" spacing="8.0" style="-fx-background-color: #0F172A; -fx-padding: 24 16;">
+            <HBox alignment="CENTER_LEFT" spacing="12.0" style="-fx-padding: 0 8 24 8;">
+                <Label text="A" alignment="CENTER" prefWidth="36" prefHeight="36"
+                       style="-fx-background-color: #2563EB; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 16px; -fx-background-radius: 8;"/>
+                <VBox>
+                    <Label text="AgriFlex" style="-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 16px;"/>
+                    <Label text="Groupe KIBA" style="-fx-text-fill: #94A3B8; -fx-font-size: 11px;"/>
+                </VBox>
+            </HBox>
+
+            <Button fx:id="btnNavDashboard" text="⊞  Dashboard" maxWidth="Infinity" alignment="CENTER_LEFT"
+                    onAction="#afficherVueDashboard"
+                    style="-fx-background-color: #1E293B; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
+
+            <Button fx:id="btnNavCandidats" text="👥  Candidats" maxWidth="Infinity" alignment="CENTER_LEFT"
+                    onAction="#afficherVueCandidats"
+                    style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
+
+            <Button fx:id="btnNavDemandes" text="📋  Demandes &amp; Matching" maxWidth="Infinity" alignment="CENTER_LEFT"
+                    onAction="#afficherVueDemandes"
+                    style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
+
+            <Button fx:id="btnNavPlanning" text="📅  Planning &amp; Rotation" maxWidth="Infinity" alignment="CENTER_LEFT"
+                    onAction="#afficherVuePlanning"
+                    style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
+
+            <Region VBox.vgrow="ALWAYS"/>
+
+            <Button text="←  Déconnexion" maxWidth="Infinity" alignment="CENTER_LEFT"
+                    onAction="#handleDeconnexion"
+                    style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-cursor: hand;"/>
+        </VBox>
+    </left>
+
+    <!-- CONTENU PRINCIPAL -->
+    <center>
+        <StackPane fx:id="stackContenu" style="-fx-padding: 28 32;">
+
+            <!-- ================= VUE 1 : DASHBOARD ================= -->
+            <ScrollPane fx:id="vueDashboard" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: #F8FAFC;">
+                <VBox spacing="24.0">
+                    <HBox alignment="CENTER_LEFT">
+                        <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+                            <Label text="Tableau de Bord Recrutement et Rotation"
+                                   style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                            <Label text="Suivi des missions et des candidats en temps réel"
+                                   style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
+                        </VBox>
+                        <Label fx:id="lblBadgeRecruteur" text="RC" alignment="CENTER" prefWidth="38" prefHeight="38"
+                               style="-fx-background-color: #E2E8F0; -fx-text-fill: #334155; -fx-font-weight: bold; -fx-background-radius: 19;"/>
+                    </HBox>
+
+                    <!-- 4 Cartes KPI -->
+                    <HBox spacing="18.0">
+                        <VBox spacing="8.0" HBox.hgrow="ALWAYS" style="-fx-background-color: white; -fx-padding: 20; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
+                            <Label text="Ouvriers Inscrits" style="-fx-text-fill: #64748B; -fx-font-size: 12px;"/>
+                            <Label fx:id="lblKpiInscrits" text="0" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                            <Label text="↗ Base active AgriFlex" style="-fx-text-fill: #16A34A; -fx-font-size: 11px;"/>
+                        </VBox>
+
+                        <VBox spacing="8.0" HBox.hgrow="ALWAYS" style="-fx-background-color: white; -fx-padding: 20; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
+                            <Label text="Disponibles Aujourd'hui" style="-fx-text-fill: #64748B; -fx-font-size: 12px;"/>
+                            <Label fx:id="lblKpiDisponibles" text="0" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                            <Label text="↗ Prêts pour affectation" style="-fx-text-fill: #16A34A; -fx-font-size: 11px;"/>
+                        </VBox>
+
+                        <VBox spacing="8.0" HBox.hgrow="ALWAYS" style="-fx-background-color: white; -fx-padding: 20; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
+                            <Label text="Missions enregistrées" style="-fx-text-fill: #64748B; -fx-font-size: 12px;"/>
+                            <Label fx:id="lblKpiMissions" text="0" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                            <Label text="• Suivi exploitation" style="-fx-text-fill: #2563EB; -fx-font-size: 11px;"/>
+                        </VBox>
+
+                        <VBox spacing="8.0" HBox.hgrow="ALWAYS" style="-fx-background-color: white; -fx-padding: 20; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
+                            <Label text="Taux de Réaffectation" style="-fx-text-fill: #64748B; -fx-font-size: 12px;"/>
+                            <Label text="85%" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                            <Label text="↗ Rotation inter-régions" style="-fx-text-fill: #16A34A; -fx-font-size: 11px;"/>
+                        </VBox>
+                    </HBox>
+
+                    <!-- Section Basse : Répartition Régionale + Demandes urgentes (Cartes) -->
+                    <HBox spacing="20.0" VBox.vgrow="ALWAYS">
+                        <VBox spacing="14.0" prefWidth="420.0" style="-fx-background-color: white; -fx-padding: 22; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
+                            <Label text=" Répartition régionale des ouvriers" style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                            <VBox fx:id="boxRepartitionRegionale" spacing="12.0"/>
+                        </VBox>
+
+                        <VBox HBox.hgrow="ALWAYS" spacing="16.0"
+                              style="-fx-background-color: white; -fx-background-radius: 14; -fx-border-color: #E2E8F0; -fx-border-radius: 14; -fx-padding: 22;">
+                            <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                <Label text="Demandes urgentes"
+                                       style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button text="+  Créer une mission &amp; Matching" onAction="#afficherVueDemandes"
+                                        style="-fx-background-color: #1B7A43; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-padding: 8 14; -fx-cursor: hand;"/>
+                            </HBox>
+
+                            <VBox fx:id="vboxDemandesUrgentes" spacing="12.0" VBox.vgrow="ALWAYS"/>
+                        </VBox>
+                    </HBox>
+                </VBox>
+            </ScrollPane>
+
+            <!-- ================= VUE 2 : CRÉATION DE DEMANDE & MATCHING ================= -->
+            <ScrollPane fx:id="vueDemandes" visible="false" managed="false" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: #F8FAFC;">
+                <VBox spacing="20.0">
+                    <VBox spacing="4.0">
+                        <Label text="Création de Demande &amp; Matching"
+                               style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                        <Label text="Définissez la mission et validez les profils compatibles avant l'envoi des alertes"
+                               style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
+                    </VBox>
+
+                    <HBox spacing="22.0">
+                        <!-- Formulaire Nouvelle Demande -->
+                        <VBox spacing="12.0" prefWidth="430.0" style="-fx-background-color: white; -fx-padding: 22; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
+                            <Label text="Nouvelle Demande de Main-d'œuvre" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                            <Label text="Définissez les critères pour activer le matching automatique." style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
+
+                            <Label text="Poste / Type de tâche *" style="-fx-font-weight: bold; -fx-font-size: 12px;"/>
+                            <TextField fx:id="txtPosteMission" promptText="Ex: Récolte de Tomates"/>
+
+                            <Label text="Compétence requise *" style="-fx-font-weight: bold; -fx-font-size: 12px;"/>
+                            <ComboBox fx:id="cbCompetenceMission" maxWidth="Infinity" promptText="Sélectionner une compétence"/>
+
+                            <HBox spacing="12.0">
+                                <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                                    <Label text="Effectif requis *" style="-fx-font-weight: bold; -fx-font-size: 12px;"/>
+                                    <TextField fx:id="txtEffectifMission" promptText="Ex: 15"/>
+                                </VBox>
+                                <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                                    <Label text="Lieu / Région *" style="-fx-font-weight: bold; -fx-font-size: 12px;"/>
+                                    <ComboBox fx:id="cbRegionMission" maxWidth="Infinity" promptText="Région"/>
+                                </VBox>
+                            </HBox>
+
+                            <HBox spacing="12.0">
+                                <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                                    <Label text="Date début *" style="-fx-font-weight: bold; -fx-font-size: 12px;"/>
+                                    <DatePicker fx:id="dpDateDebut" maxWidth="Infinity"/>
+                                </VBox>
+                                <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                                    <Label text="Date fin *" style="-fx-font-weight: bold; -fx-font-size: 12px;"/>
+                                    <DatePicker fx:id="dpDateFin" maxWidth="Infinity"/>
+                                </VBox>
+                            </HBox>
+
+                            <Label text="Description / Consignes" style="-fx-font-weight: bold; -fx-font-size: 12px;"/>
+                            <TextField fx:id="txtDescriptionMission" promptText="Ex: Récolte sous serre, transport assuré"/>
+
+                            <Button text="Enregistrer la demande &amp; Lancer le Matching →" maxWidth="Infinity"
+                                    onAction="#handleCreerDemandeEtMatching"
+                                    style="-fx-background-color: #15803D; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 12; -fx-background-radius: 8; -fx-cursor: hand;"/>
+                        </VBox>
+
+                        <!-- Résultats du Matching Algorithmique (Cartes modernes avec CheckBox) -->
+                        <VBox spacing="14.0" HBox.hgrow="ALWAYS" style="-fx-background-color: white; -fx-padding: 22; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
+                            <HBox alignment="CENTER_LEFT">
+                                <VBox HBox.hgrow="ALWAYS">
+                                    <Label text="Résultats du Matching Algorithmique" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                                    <Label fx:id="lblSousTitreMatching" text="Sélectionnez ou créez une mission pour voir les profils compatibles" style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
+                                </VBox>
+                                <Label fx:id="lblBadgeCompatibles" text="0 profils"
+                                       style="-fx-background-color: #DCFCE7; -fx-text-fill: #15803D; -fx-font-weight: bold; -fx-font-size: 12px; -fx-padding: 6 12; -fx-background-radius: 20;"/>
+                            </HBox>
+
+                            <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" prefHeight="340.0"
+                                        style="-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;">
+                                <content>
+                                    <VBox fx:id="vboxProfilsCompatibles" spacing="12.0" style="-fx-padding: 2;"/>
+                                </content>
+                            </ScrollPane>
+
+                            <HBox alignment="CENTER_RIGHT" spacing="12.0">
+                                <Label text="Les candidats sélectionnés recevront l'alerte par SMS et WhatsApp." HBox.hgrow="ALWAYS" maxWidth="Infinity"
+                                       style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
+                                <Button text="Valider &amp; Lancer l'Alerte SMS / WhatsApp"
+                                        onAction="#handleProposerMissionSelection"
+                                        style="-fx-background-color: #15803D; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 12 20; -fx-background-radius: 8; -fx-cursor: hand;"/>
+                            </HBox>
+                        </VBox>
+                    </HBox>
+                </VBox>
+            </ScrollPane>
+
+            <!-- ================= VUE 3 : ANNUAIRE CANDIDATS ================= -->
+            <ScrollPane fx:id="vueCandidats" visible="false" managed="false" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: #F8FAFC;">
+                <VBox spacing="18.0">
+                    <Label text="Annuaire des Ouvriers Agricoles" style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                    <TableView fx:id="tableTousCandidats" prefHeight="520.0">
+                        <columns>
+                            <TableColumn fx:id="colCandId" text="ID" prefWidth="70.0"/>
+                            <TableColumn fx:id="colCandNom" text="Nom &amp; Prénom" prefWidth="180.0"/>
+                            <TableColumn fx:id="colCandTel" text="Téléphone" prefWidth="140.0"/>
+                            <TableColumn fx:id="colCandRegion" text="Région" prefWidth="150.0"/>
+                            <TableColumn fx:id="colCandComp" text="Compétences" prefWidth="220.0"/>
+                            <TableColumn fx:id="colCandDispo" text="Statut" prefWidth="120.0"/>
+                        </columns>
+                        <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                    </TableView>
+                </VBox>
+            </ScrollPane>
+
+            <!-- ================= VUE 4 : PLANNING & ROTATION ================= -->
+            <ScrollPane fx:id="vuePlanning" visible="false" managed="false" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: #F8FAFC;">
+                <VBox spacing="20.0">
+                    <VBox spacing="4.0">
+                        <Label text="Planning Saisonnier &amp; Rotation de la Main-d'œuvre"
+                               style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                        <Label text="Visualisation des missions actives et alertes de fin de mission pour redéploiement"
+                               style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
+                    </VBox>
+
+                    <VBox spacing="14.0" style="-fx-background-color: white; -fx-padding: 22; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
+                        <Label text=" Alertes de Fin de Mission &amp; Redéploiement" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                        <VBox fx:id="boxAlertesRotation" spacing="12.0"/>
+                    </VBox>
+                </VBox>
+            </ScrollPane>
+
+        </StackPane>
+    </center>
+</BorderPane>
