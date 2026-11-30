@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane prefWidth="1050.0" prefHeight="650.0" stylesheets="@style.css"
+            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.agriflex.projet.controller.AccueilController">
+    <top>
+    <!-- NAVBAR EN HAUT -->
+        <HBox alignment="CENTER_LEFT" spacing="25.0" style="-fx-background-color: white; -fx-padding: 15 40; -fx-border-color: #E5E7EB; -fx-border-width: 0 0 1 0;">
+            <HBox alignment="CENTER_LEFT" spacing="10.0">
+                <Label text="A" style="-fx-background-color: #0E7C5B; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 6 11; -fx-background-radius: 8; -fx-font-size: 15px;"/>
+                <Label text="AgriFlex" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #094D3B;"/>
+            </HBox>
+
+            <Region HBox.hgrow="ALWAYS"/>
+
+            <Button text="Se connecter" onAction="#handleAllerLogin"
+                    style="-fx-background-color: #0E7C5B; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 9 20; -fx-background-radius: 8; -fx-cursor: hand;"/>
+        </HBox>
+    </top>
+
+    <!-- HERO SECTION AVEC IMAGE DE FOND -->
+    <center>
+        <StackPane styleClass="hero-with-image">
+            <HBox alignment="CENTER_LEFT" styleClass="hero-overlay">
+                <VBox alignment="CENTER_LEFT" spacing="22.0" maxWidth="580.0">
+                    <Label text="Trouvez facilement un emploi temporaire" wrapText="true"
+                           style="-fx-text-fill: white; -fx-font-size: 42px; -fx-font-weight: bold;"/>
+
+                    <Label text="Travaillez selon vos disponibilités et votre localisation au Maroc." wrapText="true"
+                           style="-fx-text-fill: #E6F6F0; -fx-font-size: 17px;"/>
+
+                    <HBox spacing="15.0">
+                        <padding><Insets top="10.0"/></padding>
+                        <Button text="Créer un compte" onAction="#handleAllerInscription"
+                                style="-fx-background-color: #16A34A; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 14px; -fx-padding: 12 28; -fx-background-radius: 8; -fx-cursor: hand;"/>
+                        <Button text="En savoir plus" onAction="#handleEnSavoirPlus" styleClass="btn-hero-outline"/>
+                    </HBox>
+                </VBox>
+
+                <Region HBox.hgrow="ALWAYS"/>
+            </HBox>
+        </StackPane>
+    </center>
+
+</BorderPane>

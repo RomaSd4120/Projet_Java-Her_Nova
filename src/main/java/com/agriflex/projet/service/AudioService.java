@@ -1,8 +1,16 @@
 package com.agriflex.projet.service;
 
 import javax.sound.sampled.*;
+
+import com.agriflex.projet.model.Utilisateur;
+import com.agriflex.projet.util.DatabaseException;
+import com.agriflex.projet.util.Singleton;
+
 import java.io.File;
 import java.io.IOException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 
 public class AudioService {
 
@@ -82,4 +90,28 @@ public class AudioService {
     public boolean isEnCours() {
         return enCours;
     }
+    public Utilisateur authentifierParCinEtTelephone(String cin, String telephone) throws DatabaseException {
+        String sql = "SELECT * FROM utilisateur WHERE UPPER(cin) = UPPER(?) AND telephone = ?";
+        try (Connection conn = Singleton.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, cin);
+            ps.setString(2, telephone);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    Utilisateur u = new Utilisateur();
+                    u.setIdUtilisateur(rs.getInt("id_utilisateur"));
+                    u.setNom(rs.getString("nom"));
+                    u.setPrenom(rs.getString("prenom"));
+                    u.setCin(rs.getString("cin"));
+                    u.setTelephone(rs.getString("telephone"));
+                    u.setRole(rs.getString("role"));
+                    return u;
+                }
+            }
+        } catch (Exception e) {
+            throw new DatabaseException("Erreur d'authentification CINE/Téléphone : " + e.getMessage(), e);
+        }
+        return null;
+    }
+    
 }

@@ -102,4 +102,10 @@ public class AuthService {
     public boolean validerOTP(String telephone, String codeSaisi) {
         return validerEtConsommerOTP(telephone, codeSaisi);
     }
+    public Utilisateur authentifierParCinEtTelephone(String cin, String telephone) {
+        if (cin == null || cin.trim().isEmpty() || telephone == null || telephone.trim().isEmpty()) {
+            return null;
+        }
+        return utilisateurDAO.findByCinAndPhone(cin.trim(), telephone.trim());
+    }
 }

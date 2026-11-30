@@ -9,35 +9,34 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
-import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 
 import java.io.IOException;
 
 public class LoginController {
+    @FXML private TextField txtCin;
     @FXML private TextField txtTelephone;
-    @FXML private PasswordField txtMotDePasse;
     @FXML private TextField txtCodeOtp;
 
     private final AuthService authService = new AuthService();
     private String telephoneActif;
     private Utilisateur utilisateurEnCours;
 
-    // 1. Appelée au clic sur le bouton "Se connecter" / "Recevoir le code"
+    // 1. Appelée au clic sur "Recevoir le code OTP"
     @FXML
     public void handleConnexion() {
+        String cin = txtCin != null ? txtCin.getText().trim() : "";
         String telephone = txtTelephone != null ? txtTelephone.getText().trim() : "";
-        String motDePasse = txtMotDePasse != null ? txtMotDePasse.getText() : "";
 
-        if (telephone.isEmpty() || motDePasse.isEmpty()) {
+        if (cin.isEmpty() || telephone.isEmpty()) {
             afficherAlerte(Alert.AlertType.WARNING, "Champs requis",
-                    "Veuillez saisir votre numéro de téléphone et votre mot de passe.");
+                    "Veuillez saisir votre numéro de CINE et votre numéro de téléphone.");
             return;
         }
 
         try {
-            Utilisateur user = authService.authentifierParTelephone(telephone, motDePasse);
+            Utilisateur user = authService.authentifierParCinEtTelephone(cin, telephone);
             if (user != null) {
                 this.utilisateurEnCours = user;
                 this.telephoneActif = telephone;
@@ -49,19 +48,18 @@ public class LoginController {
                     return;
                 }
 
-                // Affiche le code dans une alerte pour faciliter la démonstration
                 afficherAlerte(Alert.AlertType.INFORMATION, "Code SMS envoyé",
                         "Votre code de vérification AgriFlex est : " + codeOtp);
             } else {
                 afficherAlerte(Alert.AlertType.ERROR, "Erreur d'authentification",
-                        "Numéro de téléphone ou mot de passe incorrect.");
+                        "Aucun compte trouvé avec ce CINE et ce numéro de téléphone.");
             }
         } catch (DatabaseException e) {
             afficherAlerte(Alert.AlertType.ERROR, "Erreur base de données", e.getMessage());
         }
     }
 
-    // 2. Appelée au clic sur le bouton "Valider le code"
+    // 2. Appelée au clic sur "Valider et Accéder à mon espace"
     @FXML
     public void handleValidationOtp() {
         String codeSaisi = txtCodeOtp != null ? txtCodeOtp.getText().trim() : "";
@@ -73,7 +71,7 @@ public class LoginController {
             boolean valide = authService.validerOTP(telephone, codeSaisi);
             if (valide) {
                 String nomAffichage = (utilisateurEnCours != null && utilisateurEnCours.getNom() != null)
-                        ? utilisateurEnCours.getNom()
+                        ? utilisateurEnCours.getPrenom() + " " + utilisateurEnCours.getNom()
                         : telephone;
                 afficherAlerte(Alert.AlertType.INFORMATION, "Succès",
                         "Bienvenue " + nomAffichage + " !");
@@ -89,6 +87,7 @@ public class LoginController {
                 Stage stage = (Stage) txtCodeOtp.getScene().getWindow();
                 stage.setScene(new Scene(root));
                 stage.setTitle("AgriFlex — Espace Candidat");
+                stage.centerOnScreen();
                 stage.show();
             } else {
                 afficherAlerte(Alert.AlertType.ERROR, "Code invalide",
@@ -99,6 +98,18 @@ public class LoginController {
         } catch (IOException e) {
             e.printStackTrace();
             afficherAlerte(Alert.AlertType.ERROR, "Erreur", "Impossible d'ouvrir l'Espace Candidat.");
+        }
+    }
+    @FXML
+    private void handleRetourAccueil(javafx.event.ActionEvent event) {
+        try {
+            javafx.scene.Parent root = javafx.fxml.FXMLLoader.load(getClass().getResource("/accueil.fxml"));
+            javafx.stage.Stage stage = (javafx.stage.Stage) ((javafx.scene.Node) event.getSource()).getScene().getWindow();
+            stage.setTitle("AgriFlex — Accueil");
+            stage.setScene(new javafx.scene.Scene(root));
+            stage.centerOnScreen();
+        } catch (Exception e) {
+            e.printStackTrace();
         }
     }
 
