@@ -160,61 +160,99 @@ public class TravailleurDAO implements DAO<Travailleur> {
         return 0;
     }
 
-    public List<Travailleur> rechercherParCriteres(CritereRechercheTravailleur critere) {
-        if (critere == null) {
-            return findAll();
-        }
+public List<Travailleur> rechercherParCriteres(CritereRechercheTravailleur critere) {
+    if (critere == null) {
+        return findAll();
+    }
 
-        List<Travailleur> resultats = new ArrayList<>();
-        StringBuilder sql = new StringBuilder(
-                "SELECT DISTINCT t.* FROM travailleur t "
-                + "LEFT JOIN competence c ON c.id_travailleur = t.id_candidat "
-                + "WHERE 1=1 "
-        );
-        List<Object> params = new ArrayList<>();
+    List<Travailleur> resultats = new ArrayList<>();
+    List<Object> params = new ArrayList<>();
 
-        if (critere.getIdRegion() != null) {
-            if (Boolean.TRUE.equals(critere.getMobilite())) {
-                sql.append("AND (t.id_region = ? OR t.mobilite = TRUE) ");
-            } else {
-                sql.append("AND t.id_region = ? ");
-            }
-            params.add(critere.getIdRegion());
-        } else if (Boolean.TRUE.equals(critere.getMobilite())) {
-            sql.append("AND t.mobilite = TRUE ");
-        }
+    StringBuilder sql = new StringBuilder("SELECT DISTINCT t.* ");
 
-        if (critere.getDisponibilite() != null && !critere.getDisponibilite().isBlank()) {
+    
+    if (critere.getIdRegion() != null) {
+        sql.append(", CASE WHEN t.id_region = ? THEN 2 WHEN t.mobilite = TRUE THEN 1 ELSE 0 END AS score_region ");
+        params.add(critere.getIdRegion());
+    }
+
+    sql.append("FROM travailleur t ")
+    .append("LEFT JOIN competence c ON c.id_travailleur = t.id_candidat ")
+    .append("WHERE 1=1 ");
+
+if (critere.getDisponibilite() != null && !critere.getDisponibilite().isBlank()) {
+        if ("DISPONIBLE".equalsIgnoreCase(critere.getDisponibilite().trim())) {
+            sql.append("AND UPPER(TRIM(t.disponibilite)) IN ('DISPONIBLE', '1', 'TRUE') ");
+        } else {
             sql.append("AND UPPER(TRIM(t.disponibilite)) = UPPER(?) ");
             params.add(critere.getDisponibilite().trim());
         }
-
-        if (critere.getCompetence() != null && !critere.getCompetence().isBlank()) {
-            sql.append("AND (LOWER(t.competences) LIKE ? OR LOWER(c.nom_competence) LIKE ?) ");
-            String motif = "%" + critere.getCompetence().toLowerCase().trim() + "%";
-            params.add(motif);
-            params.add(motif);
-        }
-
-        Connection conn = Singleton.getConnection();
-        if (conn == null) return resultats;
-
-        try (PreparedStatement stmt = conn.prepareStatement(sql.toString())) {
-            for (int i = 0; i < params.size(); i++) {
-                stmt.setObject(i + 1, params.get(i));
-            }
-
-            try (ResultSet rs = stmt.executeQuery()) {
-                while (rs.next()) {
-                    resultats.add(mapResultSet(rs));
-                }
-            }
-        } catch (SQLException e) {
-            System.err.println("Erreur recherche travailleurs : " + e.getMessage());
-        }
-
-        return resultats;
     }
+
+    if (critere.getIdRegion() != null) {
+        if (Boolean.TRUE.equals(critere.getMobilite())) {
+            sql.append("AND (t.id_region = ? OR t.mobilite = TRUE) ");
+        } else {
+            sql.append("AND t.id_region = ? ");
+        }
+        params.add(critere.getIdRegion());
+    } else if (Boolean.TRUE.equals(critere.getMobilite())) {
+        sql.append("AND t.mobilite = TRUE ");
+    }
+
+    if (critere.getDisponibilite() != null && !critere.getDisponibilite().isBlank()) {
+        sql.append("AND UPPER(TRIM(t.disponibilite)) = UPPER(?) ");
+        params.add(critere.getDisponibilite().trim());
+    }
+
+    if (critere.getCompetence() != null && !critere.getCompetence().isBlank()) {
+        sql.append("AND (LOWER(t.competences) LIKE ? OR LOWER(c.nom_competence) LIKE ?) ");
+        String motif = "%" + critere.getCompetence().toLowerCase().trim() + "%";
+        params.add(motif);
+        params.add(motif);
+    }
+
+    if (critere.getDateDebut() != null || critere.getDateFin() != null) {
+        java.time.LocalDate debut = (critere.getDateDebut() != null) ? critere.getDateDebut() : critere.getDateFin();
+        java.time.LocalDate fin = (critere.getDateFin() != null) ? critere.getDateFin() : critere.getDateDebut();
+
+        sql.append("AND NOT EXISTS ( ")
+           .append("SELECT 1 FROM affectation a ")
+           .append("JOIN demande_personnel dp ON a.id_mission = dp.id_mission ")
+           .append("WHERE a.id_candidat = t.id_candidat ")
+           .append("AND UPPER(a.statut) IN ('ACCEPTEE', 'CONFIRMEE', 'EN_COURS') ")
+           .append("AND dp.date_debut <= ? AND dp.date_fin >= ? ")
+           .append(") ");
+        params.add(java.sql.Date.valueOf(fin));
+        params.add(java.sql.Date.valueOf(debut));
+    }
+
+    if (critere.getIdRegion() != null) {
+        sql.append("ORDER BY score_region DESC, t.id_candidat ASC");
+    } else {
+        sql.append("ORDER BY t.id_candidat ASC");
+    }
+
+    Connection conn = Singleton.getConnection();
+    if (conn == null) return resultats;
+
+    try (PreparedStatement stmt = conn.prepareStatement(sql.toString())) {
+        for (int i = 0; i < params.size(); i++) {
+            stmt.setObject(i + 1, params.get(i));
+        }
+
+        try (ResultSet rs = stmt.executeQuery()) {
+            while (rs.next()) {
+                resultats.add(mapResultSet(rs));
+            }
+        }
+    } catch (SQLException e) {
+        System.err.println("Erreur recherche dynamique travailleurs : " + e.getMessage());
+    }
+
+    return resultats;
+}
+    
 
     private Travailleur mapResultSet(ResultSet rs) throws SQLException {
         Travailleur travailleur = new Travailleur();
@@ -294,5 +332,4 @@ public class TravailleurDAO implements DAO<Travailleur> {
         }
         return null;
     }
- }
-  
+}

@@ -1,5 +1,7 @@
 package com.agriflex.projet.controller;
 
+import com.agriflex.projet.dao.RegionDAO;
+import com.agriflex.projet.model.CritereRechercheTravailleur;
 import com.agriflex.projet.model.DemandePersonnel;
 import com.agriflex.projet.model.Travailleur;
 import com.agriflex.projet.model.Utilisateur;
@@ -28,7 +30,9 @@ import javafx.stage.Stage;
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public class MissionController {
@@ -49,10 +53,18 @@ public class MissionController {
     @FXML private Label lblSousTitreMatching, lblBadgeCompatibles;
     @FXML private VBox vboxProfilsCompatibles;
 
-    // Annuaire Candidats
+    // Annuaire Candidats & Recherche Multi-Critères
     @FXML private TableView<ObservableList<String>> tableTousCandidats;
-    @FXML private TableColumn<ObservableList<String>, String> colCandId, colCandNom, colCandTel, colCandRegion, colCandComp, colCandDispo;
+    @FXML private TableColumn<ObservableList<String>, String> colCandId, colCandNom, colCandTel, colCandRegion, colCandComp, colCandDispo, colCandMobilite;
+    @FXML private ComboBox<com.agriflex.projet.model.Region> cbFiltreRegion;
+    @FXML private TextField txtFiltreCompetence;
+    @FXML private ComboBox<String> cbFiltreDisponibilite;
+    @FXML private DatePicker dpFiltreDebut, dpFiltreFin;
+    @FXML private CheckBox chkFiltreMobilite;
+    @FXML private Label lblResultatsRecherche;
 
+    private final RegionDAO regionDAO = new RegionDAO();
+    private final Map<Integer, String> mapNomsRegions = new HashMap<>();
     private final MatchingService matchingService = new MatchingService();
     private final AffectationService affectationService = new AffectationService();
     private final List<Travailleur> travailleursSelectionnes = new ArrayList<>();
@@ -81,6 +93,9 @@ public class MissionController {
             colCandRegion.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().get(3)));
             colCandComp.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().get(4)));
             colCandDispo.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().get(5)));
+            if (colCandMobilite != null) {
+                colCandMobilite.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().get(6)));
+            }
         }
     }
 
@@ -302,7 +317,6 @@ public class MissionController {
         return "Ouvrier #" + t.getIdCandidat();
     }
 
-
     @FXML
     public void handleProposerMissionSelection() {
         if (missionSelectionnee == null) {
@@ -327,7 +341,6 @@ public class MissionController {
             try {
                 ok = affectationService.proposerMission(t.getIdCandidat(), missionSelectionnee.getIdMission());
             } catch (Exception ignored) {
-                // Fallback SQL si AffectationDAO attend une structure de table différente
                 String sql = "INSERT INTO affectation (id_candidat, id_mission, statut) VALUES (?, ?, 'PROPOSEE')";
                 try (Connection conn = Singleton.getConnection();
                      PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -390,35 +403,35 @@ public class MissionController {
                     }
                 }
 
-                // Répartition régionale (uniquement les 8 régions/villes demandées)
-if (boxRepartitionRegionale != null) {
-    boxRepartitionRegionale.getChildren().clear();
-    List<String> regionsCibles = List.of(
-            "Berkane", "Larache", "Chefchaouen", "L'Oriental",
-            "Settat", "Kénitra", "Souss-Massa", "Marrakech-Safi"
-    );
-    String sqlReg = "SELECT COUNT(t.id_candidat) AS total FROM travailleur t " +
-                    "JOIN region r ON t.id_region = r.id_region WHERE r.nom_region = ?";
-    try (PreparedStatement ps = conn.prepareStatement(sqlReg)) {
-        for (String nomReg : regionsCibles) {
-            ps.setString(1, nomReg);
-            int total = 0;
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) total = rs.getInt("total");
-            }
-            HBox row = new HBox();
-            Label lblNom = new Label(nomReg);
-            lblNom.setStyle("-fx-text-fill: #334155; -fx-font-size: 13px;");
-            HBox.setHgrow(lblNom, Priority.ALWAYS);
-            lblNom.setMaxWidth(Double.MAX_VALUE);
+                // Répartition régionale
+                if (boxRepartitionRegionale != null) {
+                    boxRepartitionRegionale.getChildren().clear();
+                    List<String> regionsCibles = List.of(
+                            "Berkane", "Larache", "Chefchaouen", "L'Oriental",
+                            "Settat", "Kénitra", "Souss-Massa", "Marrakech-Safi"
+                    );
+                    String sqlReg = "SELECT COUNT(t.id_candidat) AS total FROM travailleur t " +
+                                    "JOIN region r ON t.id_region = r.id_region WHERE r.nom_region = ?";
+                    try (PreparedStatement ps = conn.prepareStatement(sqlReg)) {
+                        for (String nomReg : regionsCibles) {
+                            ps.setString(1, nomReg);
+                            int total = 0;
+                            try (ResultSet rs = ps.executeQuery()) {
+                                if (rs.next()) total = rs.getInt("total");
+                            }
+                            HBox row = new HBox();
+                            Label lblNom = new Label(nomReg);
+                            lblNom.setStyle("-fx-text-fill: #334155; -fx-font-size: 13px;");
+                            HBox.setHgrow(lblNom, Priority.ALWAYS);
+                            lblNom.setMaxWidth(Double.MAX_VALUE);
 
-            Label lblCount = new Label(String.valueOf(total));
-            lblCount.setStyle("-fx-font-weight: bold; -fx-text-fill: #0F172A; -fx-font-size: 13px;");
-            row.getChildren().addAll(lblNom, lblCount);
-            boxRepartitionRegionale.getChildren().add(row);
-        }
-    }
-}
+                            Label lblCount = new Label(String.valueOf(total));
+                            lblCount.setStyle("-fx-font-weight: bold; -fx-text-fill: #0F172A; -fx-font-size: 13px;");
+                            row.getChildren().addAll(lblNom, lblCount);
+                            boxRepartitionRegionale.getChildren().add(row);
+                        }
+                    }
+                }
 
                 // Chargement des missions & Alertes rotation
                 if (boxAlertesRotation != null) boxAlertesRotation.getChildren().clear();
@@ -463,7 +476,6 @@ if (boxRepartitionRegionale != null) {
             e.printStackTrace();
         }
 
-        // Affichage des cartes "Demandes urgentes" dans le Dashboard
         chargerCartesDemandesUrgentes(missions);
     }
 
@@ -520,7 +532,6 @@ if (boxRepartitionRegionale != null) {
 
         carte.getChildren().addAll(infos, spacer, badge);
 
-        // Clic gauche -> ouvre la vue Demandes & Matching
         carte.setOnMouseClicked(e -> {
             if (e.getButton() == MouseButton.PRIMARY) {
                 afficherVueDemandes();
@@ -530,7 +541,6 @@ if (boxRepartitionRegionale != null) {
             }
         });
 
-        // Menu contextuel au clic droit (Tâche Membre 5)
         ContextMenu menu = new ContextMenu();
         MenuItem itemMatcher = new MenuItem("🔍 Lancer le Matching pour cette demande");
         itemMatcher.setOnAction(e -> {
@@ -554,28 +564,97 @@ if (boxRepartitionRegionale != null) {
         return carte;
     }
 
+    // =========================================================================
+    // RECHERCHE MULTI-CRITÈRES & ANNUAIRE CANDIDATS
+    // =========================================================================
+    private void initialiserFiltresRecherche() {
+        if (cbFiltreRegion != null && cbFiltreRegion.getItems().isEmpty()) {
+            List<com.agriflex.projet.model.Region> regions = regionDAO.findAll();
+            mapNomsRegions.clear();
+            for (com.agriflex.projet.model.Region r : regions) {
+                mapNomsRegions.put(r.getIdRegion(), r.getNomRegion());
+            }
+
+            ObservableList<com.agriflex.projet.model.Region> items = FXCollections.observableArrayList();
+            items.add(new com.agriflex.projet.model.Region(0, "Toutes les régions"));
+            items.addAll(regions);
+            cbFiltreRegion.setItems(items);
+            cbFiltreRegion.getSelectionModel().selectFirst();
+        }
+        if (cbFiltreDisponibilite != null && cbFiltreDisponibilite.getItems().isEmpty()) {
+            cbFiltreDisponibilite.setItems(FXCollections.observableArrayList("Toutes", "DISPONIBLE", "INDISPONIBLE"));
+            cbFiltreDisponibilite.getSelectionModel().selectFirst();
+        }
+    }
+
+    @FXML
+    public void handleRechercherCandidats() {
+        CritereRechercheTravailleur critere = new CritereRechercheTravailleur();
+        if (cbFiltreRegion != null && cbFiltreRegion.getValue() != null && cbFiltreRegion.getValue().getIdRegion() > 0) {
+            critere.setIdRegion(cbFiltreRegion.getValue().getIdRegion());
+        }
+        if (txtFiltreCompetence != null && !txtFiltreCompetence.getText().isBlank()) {
+            critere.setCompetence(txtFiltreCompetence.getText().trim());
+        }
+        if (cbFiltreDisponibilite != null && cbFiltreDisponibilite.getValue() != null
+                && !"Toutes".equalsIgnoreCase(cbFiltreDisponibilite.getValue())) {
+            critere.setDisponibilite(cbFiltreDisponibilite.getValue());
+        }
+        if (chkFiltreMobilite != null && chkFiltreMobilite.isSelected()) {
+            critere.setMobilite(true);
+        }
+        if (dpFiltreDebut != null) critere.setDateDebut(dpFiltreDebut.getValue());
+        if (dpFiltreFin != null) critere.setDateFin(dpFiltreFin.getValue());
+
+        afficherListeTravailleursDansTable(matchingService.rechercherTravailleurs(critere));
+    }
+
+    @FXML
+    public void handleReinitialiserRechercheCandidats() {
+        if (cbFiltreRegion != null) cbFiltreRegion.getSelectionModel().selectFirst();
+        if (txtFiltreCompetence != null) txtFiltreCompetence.clear();
+        if (cbFiltreDisponibilite != null) cbFiltreDisponibilite.getSelectionModel().selectFirst();
+        if (chkFiltreMobilite != null) chkFiltreMobilite.setSelected(false);
+        if (dpFiltreDebut != null) dpFiltreDebut.setValue(null);
+        if (dpFiltreFin != null) dpFiltreFin.setValue(null);
+        chargerTousLesCandidats();
+    }
+
     private void chargerTousLesCandidats() {
+        initialiserFiltresRecherche();
+        afficherListeTravailleursDansTable(matchingService.rechercherTravailleurs(null));
+    }
+
+    private void afficherListeTravailleursDansTable(List<Travailleur> liste) {
         if (tableTousCandidats == null) return;
         ObservableList<ObservableList<String>> rows = FXCollections.observableArrayList();
-        String sql = "SELECT t.id_candidat, u.nom, u.prenom, u.telephone, COALESCE(r.nom_region, 'Non définie') AS reg, t.competences, t.disponibilite " +
-                     "FROM travailleur t JOIN utilisateur u ON t.id_utilisateur = u.id_utilisateur LEFT JOIN region r ON t.id_region = r.id_region";
+        Map<Integer, String[]> infosUsers = new HashMap<>();
+
         try (Connection conn = Singleton.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
+             PreparedStatement ps = conn.prepareStatement("SELECT id_utilisateur, nom, prenom, telephone FROM utilisateur");
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                ObservableList<String> row = FXCollections.observableArrayList(
-                        String.valueOf(rs.getInt("id_candidat")),
+                infosUsers.put(rs.getInt("id_utilisateur"), new String[]{
                         rs.getString("prenom") + " " + rs.getString("nom"),
-                        rs.getString("telephone"),
-                        rs.getString("reg"),
-                        rs.getString("competences") != null ? rs.getString("competences") : "-",
-                        "1".equals(rs.getString("disponibilite")) ? "Disponible" : "Indisponible"
-                );
-                rows.add(row);
+                        rs.getString("telephone") != null ? rs.getString("telephone") : "-"
+                });
             }
-            tableTousCandidats.setItems(rows);
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (Exception ignored) {}
+
+        for (Travailleur t : liste) {
+            String[] user = infosUsers.getOrDefault(t.getIdUtilisateur(), new String[]{"Ouvrier #" + t.getIdCandidat(), "-"});
+            String reg = t.getIdRegion() != null ? mapNomsRegions.getOrDefault(t.getIdRegion(), "Région #" + t.getIdRegion()) : "Non définie";
+            String dispo = ("1".equals(t.getDisponibilite()) || "DISPONIBLE".equalsIgnoreCase(t.getDisponibilite())) ? "Disponible" : "Indisponible";
+            String mob = t.isMobilite() ? "Oui (Mobile)" : "Non";
+
+            rows.add(FXCollections.observableArrayList(
+                    String.valueOf(t.getIdCandidat()), user[0], user[1], reg,
+                    t.getCompetences() != null ? t.getCompetences() : "-", dispo, mob
+            ));
+        }
+        tableTousCandidats.setItems(rows);
+        if (lblResultatsRecherche != null) {
+            lblResultatsRecherche.setText(liste.size() + " ouvrier(s) trouvé(s)");
         }
     }
 
