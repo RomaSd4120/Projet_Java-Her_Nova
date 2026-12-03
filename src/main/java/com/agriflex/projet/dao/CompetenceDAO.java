@@ -15,31 +15,32 @@ import com.agriflex.projet.util.Singleton;
 public class CompetenceDAO implements DAO<Competence> {
 
     @Override
-    public boolean create(Competence competence) {
-        if (competence == null) {
-            return false;
-        }
-        String sql = "INSERT INTO competence (libelle, id_candidat) VALUES (?, ?)";
-        Connection conn = Singleton.getConnection();
-        if (conn == null) {
-            return false;
-        }
-        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setString(1, competence.getNomCompetence());
-            ps.setInt(2, competence.getIdTravailleur());
-            if (ps.executeUpdate() > 0) {
-                try (ResultSet rs = ps.getGeneratedKeys()) {
-                    if (rs.next()) {
-                        competence.setIdCompetence(rs.getInt(1));
-                    }
-                }
-                return true;
-            }
-            return false;
-        } catch (SQLException e) {
-            throw GestionnaireErreurBDD.traduireException("CompetenceDAO.create", e);
-        }
+public boolean create(Competence competence) {
+    if (competence == null) {
+        return false;
     }
+    String sql = "INSERT INTO competence (nom_competence, description, id_travailleur) VALUES (?, ?, ?)";
+    Connection conn = Singleton.getConnection();
+    if (conn == null) {
+        return false;
+    }
+    try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        ps.setString(1, competence.getNomCompetence());
+        ps.setString(2, competence.getDescription());
+        ps.setInt(3, competence.getIdTravailleur());
+        if (ps.executeUpdate() > 0) {
+            try (ResultSet rs = ps.getGeneratedKeys()) {
+                if (rs.next()) {
+                    competence.setIdCompetence(rs.getInt(1));
+                }
+            }
+            return true;
+        }
+        return false;
+    } catch (SQLException e) {
+        throw GestionnaireErreurBDD.traduireException("CompetenceDAO.create", e);
+    }
+}
 
     @Override
     public Competence findById(int id) {
@@ -81,25 +82,25 @@ public class CompetenceDAO implements DAO<Competence> {
     }
 
     @Override
-    public boolean update(Competence competence) {
-        if (competence == null) {
-            return false;
-        }
-        String sql = "UPDATE competence SET libelle = ?, id_candidat = ? WHERE id_competence = ?";
-        Connection conn = Singleton.getConnection();
-        if (conn == null) {
-            return false;
-        }
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, competence.getNomCompetence());
-            ps.setInt(2, competence.getIdTravailleur());
-            ps.setInt(3, competence.getIdCompetence());
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            throw GestionnaireErreurBDD.traduireException("CompetenceDAO.update", e);
-        }
+public boolean update(Competence competence) {
+    if (competence == null) {
+        return false;
     }
-
+    String sql = "UPDATE competence SET nom_competence = ?, description = ?, id_travailleur = ? WHERE id_competence = ?";
+    Connection conn = Singleton.getConnection();
+    if (conn == null) {
+        return false;
+    }
+    try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        ps.setString(1, competence.getNomCompetence());
+        ps.setString(2, competence.getDescription());
+        ps.setInt(3, competence.getIdTravailleur());
+        ps.setInt(4, competence.getIdCompetence());
+        return ps.executeUpdate() > 0;
+    } catch (SQLException e) {
+        throw GestionnaireErreurBDD.traduireException("CompetenceDAO.update", e);
+    }
+}
     @Override
     public boolean delete(int id) {
         String sql = "DELETE FROM competence WHERE id_competence = ?";
@@ -148,31 +149,31 @@ public class CompetenceDAO implements DAO<Competence> {
     }
 
     public List<Competence> getByTravailleur(int idTravailleur) {
-        List<Competence> liste = new ArrayList<>();
-        String sql = "SELECT * FROM competence WHERE id_candidat = ?";
-        Connection conn = Singleton.getConnection();
-        if (conn == null) {
-            return liste;
-        }
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, idTravailleur);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    liste.add(mapResultSet(rs));
-                }
-            }
-            return liste;
-        } catch (SQLException e) {
-            throw GestionnaireErreurBDD.traduireException("CompetenceDAO.getByTravailleur", e);
-        }
+    List<Competence> liste = new ArrayList<>();
+    String sql = "SELECT * FROM competence WHERE id_travailleur = ?";
+    Connection conn = Singleton.getConnection();
+    if (conn == null) {
+        return liste;
     }
+    try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        ps.setInt(1, idTravailleur);
+        try (ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                liste.add(mapResultSet(rs));
+            }
+        }
+        return liste;
+    } catch (SQLException e) {
+        throw GestionnaireErreurBDD.traduireException("CompetenceDAO.getByTravailleur", e);
+    }
+}
 
     private Competence mapResultSet(ResultSet rs) throws SQLException {
-        return new Competence(
-            rs.getInt("id_competence"),
-            rs.getString("libelle"),
-            "",
-            rs.getInt("id_candidat")
-        );
-    }
+    return new Competence(
+        rs.getInt("id_competence"),
+        rs.getString("nom_competence"),
+        rs.getString("description"),
+        rs.getInt("id_travailleur")
+    );
+}
 }

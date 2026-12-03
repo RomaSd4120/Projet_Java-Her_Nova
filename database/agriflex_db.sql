@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS utilisateur (
     id_utilisateur INT AUTO_INCREMENT PRIMARY KEY,
     nom VARCHAR(50) NOT NULL,
     prenom VARCHAR(50) NOT NULL,
-    cin VARCHAR(30) UNIQUE AFTER prenom,
+    cin VARCHAR(30) UNIQUE,
     telephone VARCHAR(20) UNIQUE NOT NULL,
     mot_de_passe_hashe VARCHAR(255) NOT NULL,
     role VARCHAR(30) NOT NULL,
@@ -149,3 +149,25 @@ LEFT JOIN travailleur t ON t.id_region = r.id_region
 LEFT JOIN demande_personnel d ON LOWER(TRIM(d.lieu)) LIKE CONCAT('%', LOWER(TRIM(r.nom_region)), '%')
 GROUP BY r.id_region, r.nom_region
 ORDER BY r.nom_region;
+
+USE agriflex_db;
+
+INSERT INTO utilisateur (nom, prenom, cin, telephone, mot_de_passe_hashe, role)
+VALUES ('Alami', 'Ahmed', 'AB123456', '0600000000', 'hash_test_alami', 'CANDIDAT')
+ON DUPLICATE KEY UPDATE
+    nom = VALUES(nom),
+    prenom = VALUES(prenom),
+    cin = VALUES(cin),
+    role = VALUES(role);
+
+INSERT INTO travailleur (id_candidat, id_utilisateur, id_region, competences, experience, disponibilite, mobilite)
+SELECT 1, u.id_utilisateur, NULL, 'Récolte, Irrigation', '2 ans', 'DISPONIBLE', TRUE
+FROM utilisateur u
+WHERE u.cin = 'AB123456'
+ON DUPLICATE KEY UPDATE
+    id_utilisateur = VALUES(id_utilisateur),
+    disponibilite = VALUES(disponibilite);
+
+SELECT id_utilisateur, nom, prenom, cin, telephone, role
+FROM agriflex_db.utilisateur
+WHERE cin = 'AB123456' OR telephone = '0600000000';

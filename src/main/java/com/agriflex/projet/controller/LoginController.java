@@ -1,5 +1,7 @@
 package com.agriflex.projet.controller;
 
+import java.io.IOException;
+
 import com.agriflex.projet.model.Utilisateur;
 import com.agriflex.projet.service.AuthService;
 import com.agriflex.projet.util.DatabaseException;
@@ -11,8 +13,6 @@ import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.TextField;
 import javafx.stage.Stage;
-
-import java.io.IOException;
 
 public class LoginController {
     @FXML private TextField txtCin;
@@ -113,7 +113,7 @@ public class LoginController {
         }
     }
     @FXML
-    private void handleRetourAccueil(javafx.event.ActionEvent event) {
+     private void handleRetourAccueil(javafx.event.ActionEvent event) {
         try {
             javafx.scene.Parent root = javafx.fxml.FXMLLoader.load(getClass().getResource("/accueil.fxml"));
             javafx.stage.Stage stage = (javafx.stage.Stage) ((javafx.scene.Node) event.getSource()).getScene().getWindow();
