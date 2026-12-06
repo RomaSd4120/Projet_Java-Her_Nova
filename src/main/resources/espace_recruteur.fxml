@@ -35,7 +35,10 @@
             <Button fx:id="btnNavPlanning" text="📅  Planning &amp; Rotation" maxWidth="Infinity" alignment="CENTER_LEFT"
                     onAction="#afficherVuePlanning"
                     style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
-
+            <Button fx:id="btnNavRapports" text="📊  Rapports"
+        maxWidth="Infinity" alignment="CENTER_LEFT"
+        onAction="#afficherVueRapports"
+        style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
             <Region VBox.vgrow="ALWAYS"/>
 
             <Button text="←  Déconnexion" maxWidth="Infinity" alignment="CENTER_LEFT"
@@ -275,7 +278,20 @@
                     </VBox>
                 </VBox>
             </ScrollPane>
+        <ScrollPane fx:id="vueRapports"
+            visible="false"
+            managed="false"
+            fitToWidth="true">
+    <VBox spacing="18.0" style="-fx-padding: 25;">
+        <Label text="Rapports dynamiques"
+               style="-fx-font-size: 24px; -fx-font-weight: bold;"/>
 
+        <Label text="Statistiques générales de la plateforme"
+               style="-fx-font-size: 14px; -fx-text-fill: #64748B;"/>
+
+        <VBox fx:id="vboxRapports" spacing="12.0"/>
+    </VBox>
+</ScrollPane>
         </StackPane>
     </center>
 </BorderPane>
