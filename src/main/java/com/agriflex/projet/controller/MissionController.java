@@ -7,6 +7,8 @@ import com.agriflex.projet.model.Travailleur;
 import com.agriflex.projet.model.Utilisateur;
 import com.agriflex.projet.service.AffectationService;
 import com.agriflex.projet.service.MatchingService;
+import com.agriflex.projet.service.RapportService;
+import com.agriflex.projet.model.Rapport;
 import com.agriflex.projet.util.Singleton;
 
 import javafx.beans.property.SimpleStringProperty;
@@ -36,10 +38,16 @@ import java.util.Map;
 import java.util.Optional;
 
 public class MissionController {
+    
+    private final RapportService rapportService = new RapportService();
+
 
     // Navigation & Vues
-    @FXML private Button btnNavDashboard, btnNavCandidats, btnNavDemandes, btnNavPlanning;
-    @FXML private ScrollPane vueDashboard, vueDemandes, vueCandidats, vuePlanning;
+@FXML private Button btnNavDashboard, btnNavCandidats, btnNavDemandes, btnNavPlanning, btnNavRapports;
+
+@FXML private ScrollPane vueDashboard, vueDemandes, vueCandidats, vuePlanning, vueRapports;
+
+@FXML private VBox vboxRapports;
 
     // KPI & Dashboard (Cartes Demandes Urgentes)
     @FXML private Label lblBadgeRecruteur, lblKpiInscrits, lblKpiDisponibles, lblKpiMissions;
@@ -679,23 +687,57 @@ public class MissionController {
     @FXML public void afficherVueCandidats() { basculerVue(vueCandidats, btnNavCandidats); chargerTousLesCandidats(); }
     @FXML public void afficherVuePlanning() { basculerVue(vuePlanning, btnNavPlanning); }
 
-    private void basculerVue(ScrollPane vueActive, Button btnActif) {
-        for (ScrollPane sp : new ScrollPane[]{vueDashboard, vueDemandes, vueCandidats, vuePlanning}) {
-            if (sp != null) {
-                sp.setVisible(sp == vueActive);
-                sp.setManaged(sp == vueActive);
-            }
+    private void chargerRapports() {
+    try {
+        vboxRapports.getChildren().clear();
+
+        for (Rapport rapport : rapportService.obtenirTousLesRapports()) {
+
+            VBox carte = new VBox(8);
+            carte.setStyle("-fx-background-color: white; -fx-padding: 18; -fx-background-radius: 10;");
+
+            Label titre = new Label(rapport.getTitre());
+            titre.setStyle("-fx-font-size: 17px; -fx-font-weight: bold;");
+
+            Label description = new Label(rapport.getDescription());
+
+            Label valeur = new Label(String.valueOf(rapport.getValeur()));
+            valeur.setStyle("-fx-font-size: 25px; -fx-font-weight: bold; -fx-text-fill: #2563EB;");
+
+            carte.getChildren().addAll(titre, description, valeur);
+            vboxRapports.getChildren().add(carte);
         }
-        for (Button btn : new Button[]{btnNavDashboard, btnNavCandidats, btnNavDemandes, btnNavPlanning}) {
-            if (btn != null) {
-                if (btn == btnActif) {
-                    btn.setStyle("-fx-background-color: #1E293B; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;");
-                } else {
-                    btn.setStyle("-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;");
-                }
+
+    } catch (Exception e) {
+        e.printStackTrace();
+    }
+}
+
+    private void basculerVue(ScrollPane vueActive, Button btnActif) {
+
+    for (ScrollPane sp : new ScrollPane[]{
+            vueDashboard, vueDemandes, vueCandidats,
+            vuePlanning, vueRapports
+    }) {
+        if (sp != null) {
+            sp.setVisible(sp == vueActive);
+            sp.setManaged(sp == vueActive);
+        }
+    }
+
+    for (Button btn : new Button[]{
+            btnNavDashboard, btnNavCandidats,
+            btnNavDemandes, btnNavPlanning, btnNavRapports
+    }) {
+        if (btn != null) {
+            if (btn == btnActif) {
+                btn.setStyle("-fx-background-color: #1E293B; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;");
+            } else {
+                btn.setStyle("-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;");
             }
         }
     }
+}
 
     @FXML
     private void handleDeconnexion(ActionEvent event) {
