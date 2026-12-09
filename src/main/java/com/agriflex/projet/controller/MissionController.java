@@ -8,6 +8,7 @@ import com.agriflex.projet.model.Utilisateur;
 import com.agriflex.projet.service.AffectationService;
 import com.agriflex.projet.service.MatchingService;
 import com.agriflex.projet.service.RapportService;
+import com.agriflex.projet.service.StatistiqueService;
 import com.agriflex.projet.model.Rapport;
 import com.agriflex.projet.util.Singleton;
 
@@ -40,6 +41,7 @@ import java.util.Optional;
 public class MissionController {
     
     private final RapportService rapportService = new RapportService();
+    private final StatistiqueService statistiqueService = new StatistiqueService();
 
 
     // Navigation & Vues
