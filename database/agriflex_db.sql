@@ -150,7 +150,7 @@ LEFT JOIN demande_personnel d ON LOWER(TRIM(d.lieu)) LIKE CONCAT('%', LOWER(TRIM
 GROUP BY r.id_region, r.nom_region
 ORDER BY r.nom_region;
 
-USE agriflex_db;
+
 
 INSERT INTO utilisateur (nom, prenom, cin, telephone, mot_de_passe_hashe, role)
 VALUES ('Alami', 'Ahmed', 'AB123456', '0600000000', 'hash_test_alami', 'CANDIDAT')
@@ -171,3 +171,19 @@ ON DUPLICATE KEY UPDATE
 SELECT id_utilisateur, nom, prenom, cin, telephone, role
 FROM agriflex_db.utilisateur
 WHERE cin = 'AB123456' OR telephone = '0600000000';
+
+
+
+INSERT INTO utilisateur (nom, prenom, cin, telephone, mot_de_passe_hashe, role)
+VALUES (
+    'El Amrani',
+    'Youssef',
+    'CD789012',
+    '+212600998877',
+    '$2a$10$ExempleDeMotDePasseHacheBcrypt...',
+    'RECRUTEUR'
+);
+
+SELECT id_utilisateur, nom, prenom, cin, telephone, role
+FROM utilisateur
+WHERE role = 'RECRUTEUR';

@@ -1,16 +1,28 @@
 package com.agriflex.projet.controller;
 
+import java.sql.Connection;
+import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import com.agriflex.projet.dao.RegionDAO;
 import com.agriflex.projet.model.CritereRechercheTravailleur;
 import com.agriflex.projet.model.DemandePersonnel;
+import com.agriflex.projet.model.Rapport;
+import com.agriflex.projet.model.StatistiqueRegion;
 import com.agriflex.projet.model.Travailleur;
 import com.agriflex.projet.model.Utilisateur;
 import com.agriflex.projet.service.AffectationService;
 import com.agriflex.projet.service.MatchingService;
 import com.agriflex.projet.service.RapportService;
 import com.agriflex.projet.service.StatistiqueService;
-import com.agriflex.projet.model.Rapport;
-import com.agriflex.projet.model.StatistiqueRegion;
 import com.agriflex.projet.util.Singleton;
 
 import javafx.beans.property.SimpleStringProperty;
@@ -23,25 +35,30 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.*;
 import javafx.scene.chart.BarChart;
 import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
-
-import java.sql.*;
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 public class MissionController {
 
@@ -847,4 +864,23 @@ public class MissionController {
 
     return graphique;
     }
+
+    @FXML
+private void afficherVueRapports(javafx.event.ActionEvent event) {
+    try {
+        javafx.scene.control.Alert alert = new javafx.scene.control.Alert(
+                javafx.scene.control.Alert.AlertType.INFORMATION);
+        alert.setTitle("Rapports");
+        alert.setHeaderText(null);
+        alert.setContentText("Ouverture de la vue des rapports.");
+        alert.showAndWait();
+    } catch (Exception e) {
+        javafx.scene.control.Alert alert = new javafx.scene.control.Alert(
+                javafx.scene.control.Alert.AlertType.ERROR);
+        alert.setTitle("Erreur");
+        alert.setHeaderText(null);
+        alert.setContentText("Impossible d'afficher les rapports : " + e.getMessage());
+        alert.showAndWait();
+    }
+}
 }

@@ -1,13 +1,16 @@
 package com.agriflex.projet.controller;
 
 import java.io.IOException;
+import java.net.URL;
 
 import com.agriflex.projet.model.Utilisateur;
 import com.agriflex.projet.service.AuthService;
 import com.agriflex.projet.util.DatabaseException;
 
+import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
@@ -15,6 +18,7 @@ import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 
 public class LoginController {
+
     @FXML private TextField txtCin;
     @FXML private TextField txtTelephone;
     @FXML private TextField txtCodeOtp;
@@ -67,61 +71,97 @@ public class LoginController {
                 ? this.telephoneActif
                 : (txtTelephone != null ? txtTelephone.getText().trim() : "");
 
+        if (telephone.isEmpty() || codeSaisi.isEmpty()) {
+            afficherAlerte(Alert.AlertType.WARNING, "Champ requis",
+                    "Veuillez saisir le code OTP reçu.");
+            return;
+        }
+
         try {
             boolean valide = authService.validerOTP(telephone, codeSaisi);
-            if (valide) {
-                String nomAffichage = (utilisateurEnCours != null && utilisateurEnCours.getNom() != null)
-                        ? utilisateurEnCours.getPrenom() + " " + utilisateurEnCours.getNom()
-                        : telephone;
-                afficherAlerte(Alert.AlertType.INFORMATION, "Succès",
-                        "Bienvenue " + nomAffichage + " !");
-
-                String role = (utilisateurEnCours != null && utilisateurEnCours.getRole() != null)
-                        ? utilisateurEnCours.getRole().toUpperCase()
-                        : "CANDIDAT";
-
-                Stage stage = (Stage) txtCodeOtp.getScene().getWindow();
-
-                if (role.contains("RECRUTEUR") || role.contains("ENTREPRISE") || role.contains("ADMIN")) {
-                    FXMLLoader loader = new FXMLLoader(getClass().getResource("/espace_recruteur.fxml"));
-                    Parent root = loader.load();
-                    MissionController controller = loader.getController();
-                    controller.initData(utilisateurEnCours);
-                    stage.setScene(new Scene(root));
-                    stage.setTitle("AgriFlex — Espace Recruteur");
-                } else {
-                    FXMLLoader loader = new FXMLLoader(getClass().getResource("/espace_candidat.fxml"));
-                    Parent root = loader.load();
-                    CandidatController controller = loader.getController();
-                    if (utilisateurEnCours != null) {
-                        controller.initData(utilisateurEnCours);
-                    }
-                    stage.setScene(new Scene(root));
-                    stage.setTitle("AgriFlex — Espace Candidat");
-                }
-                stage.centerOnScreen();
-                stage.show();
-            } else {
+            if (!valide) {
                 afficherAlerte(Alert.AlertType.ERROR, "Code invalide",
                         "Le code OTP saisi est incorrect, expiré ou déjà utilisé.");
+                return;
             }
+
+            String nomAffichage = (utilisateurEnCours != null && utilisateurEnCours.getNom() != null)
+                    ? (utilisateurEnCours.getPrenom() != null ? utilisateurEnCours.getPrenom() + " " : "")
+                            + utilisateurEnCours.getNom()
+                    : telephone;
+            afficherAlerte(Alert.AlertType.INFORMATION, "Succès",
+                    "Bienvenue " + nomAffichage + " !");
+
+            String role = (utilisateurEnCours != null && utilisateurEnCours.getRole() != null)
+                    ? utilisateurEnCours.getRole().trim().toUpperCase()
+                    : "";
+
+            Stage stage = (Stage) txtCodeOtp.getScene().getWindow();
+
+            if (role.contains("RECRUTEUR") || role.contains("ENTREPRISE") || role.contains("ADMIN")) {
+                URL resource = getClass().getResource("/espace_recruteur.fxml");
+                if (resource == null) {
+                    afficherAlerte(Alert.AlertType.ERROR, "Fichier introuvable",
+                            "FXML introuvable : /espace_recruteur.fxml");
+                    return;
+                }
+                FXMLLoader loader = new FXMLLoader(resource);
+                Parent root = loader.load();
+                MissionController controller = loader.getController();
+                if (controller != null && utilisateurEnCours != null) {
+                    controller.initData(utilisateurEnCours);
+                }
+                stage.setScene(new Scene(root));
+                stage.setTitle("AgriFlex — Espace Recruteur");
+            } else if (role.contains("CANDIDAT")) {
+                URL resource = getClass().getResource("/espace_candidat.fxml");
+                if (resource == null) {
+                    afficherAlerte(Alert.AlertType.ERROR, "Fichier introuvable",
+                            "FXML introuvable : /espace_candidat.fxml");
+                    return;
+                }
+                FXMLLoader loader = new FXMLLoader(resource);
+                Parent root = loader.load();
+                CandidatController controller = loader.getController();
+                if (controller != null && utilisateurEnCours != null) {
+                    controller.initData(utilisateurEnCours);
+                }
+                stage.setScene(new Scene(root));
+                stage.setTitle("AgriFlex — Espace Candidat");
+            } else {
+                afficherAlerte(Alert.AlertType.ERROR, "Rôle non reconnu",
+                        "Rôle utilisateur inconnu : " + role);
+                return;
+            }
+
+            stage.centerOnScreen();
+            stage.show();
+
         } catch (DatabaseException e) {
             afficherAlerte(Alert.AlertType.ERROR, "Erreur base de données", e.getMessage());
         } catch (IOException e) {
-            e.printStackTrace();
-            afficherAlerte(Alert.AlertType.ERROR, "Erreur", "Impossible d'ouvrir l'Espace Candidat.");
+            afficherAlerte(Alert.AlertType.ERROR, "Erreur d'ouverture",
+                    "Impossible d'ouvrir l'espace demandé : " + e.getMessage());
         }
     }
+
     @FXML
-     private void handleRetourAccueil(javafx.event.ActionEvent event) {
+    private void handleRetourAccueil(ActionEvent event) {
         try {
-            javafx.scene.Parent root = javafx.fxml.FXMLLoader.load(getClass().getResource("/accueil.fxml"));
-            javafx.stage.Stage stage = (javafx.stage.Stage) ((javafx.scene.Node) event.getSource()).getScene().getWindow();
+            URL resource = getClass().getResource("/accueil.fxml");
+            if (resource == null) {
+                afficherAlerte(Alert.AlertType.ERROR, "Fichier introuvable",
+                        "FXML introuvable : /accueil.fxml");
+                return;
+            }
+            Parent root = FXMLLoader.load(resource);
+            Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
             stage.setTitle("AgriFlex — Accueil");
-            stage.setScene(new javafx.scene.Scene(root));
+            stage.setScene(new Scene(root));
             stage.centerOnScreen();
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (IOException e) {
+            afficherAlerte(Alert.AlertType.ERROR, "Erreur de navigation",
+                    "Impossible de retourner à l'écran d'accueil : " + e.getMessage());
         }
     }
 
