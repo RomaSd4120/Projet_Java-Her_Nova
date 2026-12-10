@@ -10,6 +10,7 @@ import com.agriflex.projet.service.MatchingService;
 import com.agriflex.projet.service.RapportService;
 import com.agriflex.projet.service.StatistiqueService;
 import com.agriflex.projet.model.Rapport;
+import com.agriflex.projet.model.StatistiqueRegion;
 import com.agriflex.projet.util.Singleton;
 
 import javafx.beans.property.SimpleStringProperty;
@@ -23,6 +24,10 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.chart.BarChart;
+import javafx.scene.chart.CategoryAxis;
+import javafx.scene.chart.NumberAxis;
+import javafx.scene.chart.XYChart;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -39,7 +44,7 @@ import java.util.Map;
 import java.util.Optional;
 
 public class MissionController {
-    
+
     private final RapportService rapportService = new RapportService();
     private final StatistiqueService statistiqueService = new StatistiqueService();
 
@@ -402,7 +407,7 @@ public class MissionController {
                     ResultSet rs1 = st.executeQuery("SELECT COUNT(*) FROM travailleur");
                     if (rs1.next() && lblKpiInscrits != null) lblKpiInscrits.setText(String.valueOf(rs1.getInt(1)));
 
-                    ResultSet rs2 = st.executeQuery("SELECT COUNT(*) FROM travailleur WHERE disponibilite = 1 OR disponibilite = 'Disponible'");
+                    ResultSet rs2 = st.executeQuery("SELECT COUNT(*) FROM travailleur WHERE UPPER(TRIM(disponibilite)) = 'DISPONIBLE'");
                     if (rs2.next() && lblKpiDisponibles != null) lblKpiDisponibles.setText(String.valueOf(rs2.getInt(1)));
 
                     try {
@@ -413,30 +418,51 @@ public class MissionController {
                     }
                 }
 
-                // Répartition régionale
+                // Repartition regionale dynamique
                 if (boxRepartitionRegionale != null) {
                     boxRepartitionRegionale.getChildren().clear();
-                    List<String> regionsCibles = List.of(
-                            "Berkane", "Larache", "Chefchaouen", "L'Oriental",
-                            "Settat", "Kénitra", "Souss-Massa", "Marrakech-Safi"
-                    );
-                    String sqlReg = "SELECT COUNT(t.id_candidat) AS total FROM travailleur t " +
-                                    "JOIN region r ON t.id_region = r.id_region WHERE r.nom_region = ?";
-                    try (PreparedStatement ps = conn.prepareStatement(sqlReg)) {
-                        for (String nomReg : regionsCibles) {
-                            ps.setString(1, nomReg);
-                            int total = 0;
-                            try (ResultSet rs = ps.executeQuery()) {
-                                if (rs.next()) total = rs.getInt("total");
-                            }
-                            HBox row = new HBox();
-                            Label lblNom = new Label(nomReg);
-                            lblNom.setStyle("-fx-text-fill: #334155; -fx-font-size: 13px;");
+
+                    List<StatistiqueRegion> statistiques =
+                            statistiqueService.obtenirTableauDeBordRegional();
+
+                    if (statistiques.isEmpty()) {
+                        boxRepartitionRegionale.getChildren().add(
+                                new Label("Aucune statistique regionale disponible.")
+                        );
+                    } else {
+                        // Afficher le graphique
+                        BarChart<String, Number> graphique =
+                                creerGraphiqueRegional(statistiques);
+
+                        boxRepartitionRegionale.getChildren().add(graphique);
+
+                        // Afficher les details par region
+                        for (StatistiqueRegion statistique : statistiques) {
+                            HBox row = new HBox(10);
+
+                            Label lblNom = new Label(statistique.getNomRegion());
+                            lblNom.setStyle(
+                                    "-fx-text-fill: #334155; -fx-font-size: 13px;"
+                            );
+
                             HBox.setHgrow(lblNom, Priority.ALWAYS);
                             lblNom.setMaxWidth(Double.MAX_VALUE);
 
-                            Label lblCount = new Label(String.valueOf(total));
-                            lblCount.setStyle("-fx-font-weight: bold; -fx-text-fill: #0F172A; -fx-font-size: 13px;");
+                            double taux = statistiqueService
+                                    .calculerTauxDisponibilite(statistique);
+
+                            Label lblCount = new Label(
+                                    statistique.getTotalTravailleurs()
+                                    + " travailleurs ("
+                                    + String.format("%.1f", taux) + "%)"
+                            );
+
+                            lblCount.setStyle(
+                                    "-fx-font-weight: bold; "
+                                    + "-fx-text-fill: #0F172A; "
+                                    + "-fx-font-size: 13px;"
+                            );
+
                             row.getChildren().addAll(lblNom, lblCount);
                             boxRepartitionRegionale.getChildren().add(row);
                         }
@@ -490,28 +516,42 @@ public class MissionController {
     }
 
     private void chargerCartesDemandesUrgentes(List<DemandePersonnel> demandes) {
-        if (vboxDemandesUrgentes == null) return;
-        vboxDemandesUrgentes.getChildren().clear();
+    if (vboxDemandesUrgentes == null) return;
 
-        if (demandes == null || demandes.isEmpty()) {
-            vboxDemandesUrgentes.getChildren().addAll(
-                    creerCarteDemandeUrgente(null, "Récolte de tomates", "Souss-Massa", 15, "Urgent"),
-                    creerCarteDemandeUrgente(null, "Entretien des vergers", "Gharb", 8, "En cours"),
-                    creerCarteDemandeUrgente(null, "Préparation des sols", "Oriental", 12, "Urgent")
-            );
-            return;
-        }
+    vboxDemandesUrgentes.getChildren().clear();
 
-        int limite = Math.min(demandes.size(), 4);
-        for (int i = 0; i < limite; i++) {
-            DemandePersonnel d = demandes.get(i);
-            String badge = (d.getStatut() != null && d.getStatut().toLowerCase().contains("cours"))
-                    ? "En cours" : "Urgent";
-            vboxDemandesUrgentes.getChildren().add(
-                    creerCarteDemandeUrgente(d, d.getPoste(), d.getLieu(), d.getNombreTravailleurs(), badge)
-            );
-        }
+    if (demandes == null || demandes.isEmpty()) {
+        Label message = new Label("Aucune demande urgente disponible.");
+        message.setStyle(
+            "-fx-text-fill: #64748b;" +
+            "-fx-font-size: 13px;" +
+            "-fx-padding: 15px;"
+        );
+
+        vboxDemandesUrgentes.getChildren().add(message);
+        return;
     }
+
+    int limite = Math.min(demandes.size(), 4);
+
+    for (int i = 0; i < limite; i++) {
+        DemandePersonnel d = demandes.get(i);
+
+        String badge = (d.getStatut() != null
+                && d.getStatut().toLowerCase().contains("cours"))
+                ? "En cours" : "Urgent";
+
+        vboxDemandesUrgentes.getChildren().add(
+            creerCarteDemandeUrgente(
+                d,
+                d.getPoste(),
+                d.getLieu(),
+                d.getNombreTravailleurs(),
+                badge
+            )
+        );
+    }
+}
 
     private HBox creerCarteDemandeUrgente(DemandePersonnel demande, String titre, String region, int effectif, String statutBadge) {
         HBox carte = new HBox(12);
@@ -756,7 +796,7 @@ public class MissionController {
     }
 
     // =========================================================================
-    // DIALOGS DE CONFIRMATION ET D'ERREUR 
+    // DIALOGS DE CONFIRMATION ET D'ERREUR
     // =========================================================================
     private boolean confirmerAction(String titre, String message) {
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
@@ -773,5 +813,38 @@ public class MissionController {
         alert.setHeaderText(null);
         alert.setContentText(message);
         alert.showAndWait();
+    }
+    private BarChart<String, Number> creerGraphiqueRegional(
+        List<StatistiqueRegion> statistiques) {
+
+    CategoryAxis axeX = new CategoryAxis();
+    axeX.setLabel("Régions");
+
+    NumberAxis axeY = new NumberAxis();
+    axeY.setLabel("Nombre de travailleurs");
+
+    BarChart<String, Number> graphique =
+            new BarChart<>(axeX, axeY);
+
+    graphique.setTitle("Répartition des travailleurs par région");
+    graphique.setLegendVisible(false);
+    graphique.setAnimated(false);
+    graphique.setPrefHeight(280);
+    graphique.setMinHeight(220);
+
+    XYChart.Series<String, Number> serie = new XYChart.Series<>();
+
+    for (StatistiqueRegion statistique : statistiques) {
+        serie.getData().add(
+                new XYChart.Data<>(
+                        statistique.getNomRegion(),
+                        statistique.getTotalTravailleurs()
+                )
+        );
+    }
+
+    graphique.getData().add(serie);
+
+    return graphique;
     }
 }
