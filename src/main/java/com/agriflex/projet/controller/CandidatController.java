@@ -9,7 +9,6 @@ import javafx.animation.Timeline;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
@@ -20,6 +19,7 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
@@ -70,6 +70,7 @@ public class CandidatController {
     @FXML private Button btnToggleModifierProfil;
     @FXML private VBox boxEditionProfil;
     @FXML private FlowPane paneMesCompetencesProfil;
+    @FXML private FlowPane flowCartesNotifications;
 
     @FXML private TextField txtProfilNom;
     @FXML private TextField txtProfilPrenom;
@@ -235,11 +236,13 @@ public class CandidatController {
         setVisibleManaged(paneMissions, false);
         setVisibleManaged(paneProfil, false);
         setVisibleManaged(paneContratsConges, false);
+        setVisibleManaged(paneNotifications, false);
 
         btnNavInfos.getStyleClass().setAll("nav-btn-active");
         btnNavMissions.getStyleClass().setAll("nav-btn");
         btnNavProfil.getStyleClass().setAll("nav-btn");
         if (btnNavContrats != null) btnNavContrats.getStyleClass().setAll("nav-btn");
+        if (btnNavNotifications != null) btnNavNotifications.getStyleClass().setAll("nav-btn");
 
         if (lblSousTitreHeader != null) {
             lblSousTitreHeader.setText("Consultez et gérez votre profil d'ouvrier agricole polyvalent");
@@ -252,6 +255,7 @@ public class CandidatController {
         setVisibleManaged(paneProfil, false);
         setVisibleManaged(paneInfos, false);
         setVisibleManaged(paneContratsConges, false);
+        setVisibleManaged(paneNotifications, false);
 
         btnNavMissions.getStyleClass().setAll("nav-btn-active");
         btnNavProfil.getStyleClass().setAll("nav-btn");
@@ -261,6 +265,7 @@ public class CandidatController {
         if (lblSousTitreHeader != null) {
             lblSousTitreHeader.setText("Consultez vos propositions de missions et gérez votre disponibilité");
         }
+        if (btnNavNotifications != null) btnNavNotifications.getStyleClass().setAll("nav-btn");
     }
 
     @FXML
@@ -269,10 +274,12 @@ public class CandidatController {
         setVisibleManaged(paneMissions, false);
         setVisibleManaged(paneInfos, false);
         setVisibleManaged(paneContratsConges, false);
+        setVisibleManaged(paneNotifications, false);
 
         btnNavProfil.getStyleClass().setAll("nav-btn-active");
         btnNavMissions.getStyleClass().setAll("nav-btn");
         if (btnNavInfos != null) btnNavInfos.getStyleClass().setAll("nav-btn");
+        if (btnNavNotifications != null) btnNavNotifications.getStyleClass().setAll("nav-btn");
         if (btnNavContrats != null) btnNavContrats.getStyleClass().setAll("nav-btn");
 
         if (lblSousTitreHeader != null) {
@@ -304,7 +311,7 @@ public class CandidatController {
         boolean etat = !boxEditionProfil.isVisible();
         setVisibleManaged(boxEditionProfil, etat);
         if (btnToggleModifierProfil != null) {
-            btnToggleModifierProfil.setText(etat ? "✖ Fermer l'édition" : "✏️ Modifier le profil");
+            btnToggleModifierProfil.setText(etat ? " Fermer l'édition" : " Modifier le profil");
         }
     }
 
@@ -381,9 +388,10 @@ public class CandidatController {
         }
     }
 
+    // MODIFIÉ : lit aussi niveau_mobilite (3 niveaux)
     private void chargerInfosComplementairesEnBase() {
         if (travailleurActuel == null) return;
-        String sql = "SELECT logement, langues, type_contrat_souhaite FROM travailleur WHERE id_candidat = ?";
+        String sql = "SELECT logement, langues, type_contrat_souhaite, niveau_mobilite FROM travailleur WHERE id_candidat = ?";
         Connection conn = Singleton.getConnection();
         if (conn == null) return;
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -393,6 +401,7 @@ public class CandidatController {
                     String logement = rs.getString("logement");
                     String langues = rs.getString("langues");
                     String typeContrat = rs.getString("type_contrat_souhaite");
+                    String niveauMobilite = rs.getString("niveau_mobilite");
 
                     if (cbLogement != null && logement != null && !logement.isBlank()) {
                         cbLogement.setValue(logement);
@@ -403,12 +412,16 @@ public class CandidatController {
                     if (cbTypeContrat != null && typeContrat != null && !typeContrat.isBlank()) {
                         cbTypeContrat.setValue(typeContrat);
                     }
+                    if (cbMobilite != null && niveauMobilite != null && !niveauMobilite.isBlank()) {
+                        cbMobilite.setValue(niveauMobilite);
+                    }
                 }
             }
         } catch (Exception ignored) {
         }
     }
 
+    // MODIFIÉ : enregistre aussi niveau_mobilite (3 niveaux)
     @FXML
     public void handleSaveInfosComplementaires() {
         if (travailleurActuel == null) return;
@@ -423,13 +436,14 @@ public class CandidatController {
         travailleurActuel.setMobilite(estMobile);
         travailleurDAO.update(travailleurActuel);
 
-        String sql = "UPDATE travailleur SET logement = ?, langues = ? WHERE id_candidat = ?";
+        String sql = "UPDATE travailleur SET logement = ?, langues = ?, niveau_mobilite = ? WHERE id_candidat = ?";
         Connection conn = Singleton.getConnection();
         if (conn != null) {
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, logement);
                 ps.setString(2, langues);
-                ps.setInt(3, travailleurActuel.getIdCandidat());
+                ps.setString(3, mobiliteStr);
+                ps.setInt(4, travailleurActuel.getIdCandidat());
                 ps.executeUpdate();
                 afficherAlerte(Alert.AlertType.INFORMATION, "Profil mis à jour",
                         "Vos informations complémentaires ont été enregistrées avec succès !");
@@ -1226,12 +1240,11 @@ private void annulerDemandeConge(int idConge) {
         setVisibleManaged(paneProfil, false);
         setVisibleManaged(paneContratsConges, false);
 
-        if (btnNavNotifications != null) btnNavNotifications.getStyleClass().setAll("nav-btn");
+        if (btnNavNotifications != null) btnNavNotifications.getStyleClass().setAll("nav-btn-active");
         if (btnNavInfos != null) btnNavInfos.getStyleClass().setAll("nav-btn");
         if (btnNavContrats != null) btnNavContrats.getStyleClass().setAll("nav-btn");
-        btnNavMissions.getStyleClass().setAll("nav-btn");
-        btnNavProfil.getStyleClass().setAll("nav-btn");
-        
+        if (btnNavMissions != null) btnNavMissions.getStyleClass().setAll("nav-btn");
+        if (btnNavProfil != null) btnNavProfil.getStyleClass().setAll("nav-btn");
 
         if (lblSousTitreHeader != null) {
             lblSousTitreHeader.setText("Consultez vos notifications, confirmations de congés et alertes");
@@ -1245,31 +1258,126 @@ private void annulerDemandeConge(int idConge) {
     }
 
     private void chargerNotifications() {
-        if (travailleurActuel == null || tableNotifications == null) return;
-        ObservableList<String[]> rows = FXCollections.observableArrayList();
-        String sql = "SELECT date_envoi, canal, message, statut_envoi FROM notification " +
+        if (travailleurActuel == null || flowCartesNotifications == null) return;
+        flowCartesNotifications.getChildren().clear();
+
+        String sql = "SELECT id_notification, date_envoi, canal, message, statut_envoi FROM notification " +
                      "WHERE id_candidat = ? AND (id_mission IS NULL OR canal = 'RAPPEL AUTO') " +
-                     "ORDER BY date_envoi DESC";
+                     "ORDER BY date_envoi DESC, id_notification DESC";
         Connection conn = Singleton.getConnection();
+        boolean auMoinsUne = false;
+
         if (conn != null) {
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setInt(1, travailleurActuel.getIdCandidat());
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
+                        auMoinsUne = true;
+                        int idNotif = rs.getInt("id_notification");
                         String dateStr = rs.getTimestamp("date_envoi") != null
                                 ? rs.getTimestamp("date_envoi").toString().substring(0, 16) : "--";
-                        rows.add(new String[]{
-                                dateStr,
-                                rs.getString("canal"),
-                                rs.getString("message"),
-                                rs.getString("statut_envoi")
-                        });
+                        String canal = rs.getString("canal") != null ? rs.getString("canal") : "Notification";
+                        String message = rs.getString("message") != null ? rs.getString("message") : "";
+                        String statut = rs.getString("statut_envoi") != null ? rs.getString("statut_envoi").toUpperCase() : "NON LU";
+
+                        flowCartesNotifications.getChildren().add(
+                                creerCarteNotification(idNotif, canal, message, statut, dateStr)
+                        );
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                System.err.println("Erreur chargement notifications : " + e.getMessage());
             }
         }
-        tableNotifications.setItems(rows);
+
+        if (!auMoinsUne) {
+            Label vide = new Label("Aucune notification reçue pour le moment.");
+            vide.setStyle("-fx-text-fill: #64748B; -fx-font-size: 13px; -fx-padding: 10 0;");
+            flowCartesNotifications.getChildren().add(vide);
+        }
+    }
+
+    private VBox creerCarteNotification(int idNotif, String canal, String message, String statut, String dateEnvoi) {
+        boolean estLue = statut.contains("LU") && !statut.contains("NON");
+
+        String bgCarte     = estLue ? "#F0FDF4" : "#FFFBEB";
+        String borderCarte = estLue ? "#BBF7D0" : "#FDE68A";
+        String bgBadge     = estLue ? "#DCFCE7" : "#FEF3C7";
+        String textBadge   = estLue ? "#15803D" : "#B45309";
+        String labelStatut = estLue ? "✓ LUE"   : "● NON LUE";
+
+        VBox carte = new VBox(10);
+        carte.setPrefWidth(420);
+        carte.setStyle(
+            "-fx-background-color: " + bgCarte + "; " +
+            "-fx-border-color: " + borderCarte + "; " +
+            "-fx-border-width: 1.2; " +
+            "-fx-border-radius: 12; " +
+            "-fx-background-radius: 12; " +
+            "-fx-padding: 16 18;"
+        );
+
+        HBox header = new HBox(10);
+        header.setAlignment(Pos.CENTER_LEFT);
+
+        Label badgeStatut = new Label(labelStatut);
+        badgeStatut.setStyle(
+            "-fx-background-color: " + bgBadge + "; " +
+            "-fx-text-fill: " + textBadge + "; " +
+            "-fx-font-size: 11px; " +
+            "-fx-font-weight: bold; " +
+            "-fx-background-radius: 6; " +
+            "-fx-padding: 4 10;"
+        );
+
+        Label lblCanal = new Label(canal);
+        lblCanal.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #0F172A;");
+        header.getChildren().addAll(badgeStatut, lblCanal);
+
+        Label lblMessage = new Label(message);
+        lblMessage.setWrapText(true);
+        lblMessage.setStyle("-fx-font-size: 13.5px; -fx-text-fill: #1E293B;");
+
+        HBox footer = new HBox(10);
+        footer.setAlignment(Pos.CENTER_LEFT);
+
+        Label lblDate = new Label("🕒 " + dateEnvoi);
+        lblDate.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B;");
+        lblDate.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(lblDate, Priority.ALWAYS);
+        footer.getChildren().add(lblDate);
+
+        if (!estLue) {
+            Button btnMarquerLue = new Button("✓ Marquer comme lue");
+            btnMarquerLue.setStyle(
+                "-fx-background-color: #FFFFFF; " +
+                "-fx-border-color: #CBD5E1; " +
+                "-fx-border-radius: 8; " +
+                "-fx-background-radius: 8; " +
+                "-fx-text-fill: #15803D; " +
+                "-fx-font-size: 12px; " +
+                "-fx-font-weight: bold; " +
+                "-fx-padding: 6 12; " +
+                "-fx-cursor: hand;"
+            );
+            btnMarquerLue.setOnAction(e -> marquerNotificationLue(idNotif));
+            footer.getChildren().add(btnMarquerLue);
+        }
+
+        carte.getChildren().addAll(header, lblMessage, footer);
+        return carte;
+    }
+
+    private void marquerNotificationLue(int idNotif) {
+        Connection conn = Singleton.getConnection();
+        if (conn == null) return;
+        try (PreparedStatement ps = conn.prepareStatement("UPDATE notification SET statut_envoi = 'LUE' WHERE id_notification = ?")) {
+            ps.setInt(1, idNotif);
+            ps.executeUpdate();
+            chargerNotifications();
+        } catch (Exception e) {
+            System.err.println("Erreur mise à jour notification : " + e.getMessage());
+        }
     }
 
     private void verifierRappelsMissionsSemaine() {

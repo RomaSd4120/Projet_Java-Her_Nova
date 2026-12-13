@@ -29,7 +29,7 @@
                     maxWidth="Infinity" styleClass="nav-btn-active"/>
             <Button fx:id="btnNavContrats" text="📝  Contrats &amp; Congés" onAction="#handleAfficherContrats"
                     maxWidth="Infinity" styleClass="nav-btn"/>
-            <Button fx:id="btnNavNotifications" onAction="#handleAfficherNotifications" styleClass="nav-btn" text="🔔  Notifications"/>
+            <Button fx:id="btnNavNotifications" text="🔔  Notifications" onAction="#handleAfficherNotifications" styleClass="nav-btn" maxWidth="Infinity"/>
             <Region VBox.vgrow="ALWAYS"/>
 
             <Button text="  Déconnexion" onAction="#handleDeconnexion" maxWidth="Infinity" styleClass="nav-btn"/>
@@ -467,7 +467,18 @@
                             <FlowPane fx:id="flowCartesConges" hgap="16.0" vgap="16.0" prefWrapLength="900.0"/>
                         </VBox>
                     </VBox>
-
+                   <!-- ==================== VUE 5 : NOTIFICATIONS & ALERTES ==================== -->
+                    <VBox fx:id="paneNotifications" spacing="18.0" visible="false" managed="false">
+                        <VBox spacing="14.0" styleClass="card">
+                            <HBox alignment="CENTER_LEFT" spacing="12.0">
+                                <Label text="🔔 Mes Notifications &amp; Alertes" styleClass="section-title" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                                <Button text="🔄 Actualiser" onAction="#handleActualiserNotifications" styleClass="btn-primary"/>
+                            </HBox>
+                            <Label text="Retrouvez ici vos alertes de mission, rappels automatiques et réponses à vos demandes."
+                            style="-fx-text-fill: #6B7280; -fx-font-size: 13px;"/>
+                            <FlowPane fx:id="flowCartesNotifications" hgap="16.0" vgap="16.0" prefWrapLength="900.0"/>
+                        </VBox>
+                    </VBox>
                 </StackPane>
             </ScrollPane>
         </VBox>
