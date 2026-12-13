@@ -11,6 +11,7 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 
@@ -25,6 +26,8 @@ public class InscriptionController {
     @FXML private TextField txtPrenom;
     @FXML private TextField txtCine;
     @FXML private TextField txtTelephone;
+    @FXML private PasswordField txtMotDePasse;
+    @FXML private PasswordField txtConfirmerMotDePasse;
     @FXML private Label lblErreur;
 
     private final TravailleurDAO travailleurDAO = new TravailleurDAO();
@@ -35,9 +38,33 @@ public class InscriptionController {
         String prenom = txtPrenom.getText().trim();
         String cine = txtCine.getText().trim().toUpperCase();
         String tel = txtTelephone.getText().trim();
+        String mdp = txtMotDePasse.getText();
+        String confirmMdp = txtConfirmerMotDePasse.getText();
 
-        if (nom.isEmpty() || prenom.isEmpty() || cine.isEmpty() || tel.isEmpty()) {
+        if (nom.isEmpty() || prenom.isEmpty() || cine.isEmpty() || tel.isEmpty() || mdp.isEmpty() || confirmMdp.isEmpty()) {
             afficherErreur("Veuillez remplir tous les champs obligatoires (*).");
+            return;
+        }
+
+        // Vérifier le format du CINE (1 ou 2 lettres suivies de 4 à 6 chiffres, majuscule ou minuscule)
+        if (!cine.matches("[A-Z]{1,2}\\d{4,6}")) {
+            afficherErreur("Numéro CINE invalide (ex: JB123456 ou A12345).");
+            return;
+        }
+
+        // Vérifier le numéro de téléphone marocain (10 chiffres commençant par 05, 06 ou 07)
+        if (!tel.matches("0[567]\\d{8}")) {
+            afficherErreur("Numéro de téléphone invalide (10 chiffres commençant par 05, 06 ou 07).");
+            return;
+        }
+
+        if (mdp.length() < 4) {
+            afficherErreur("Le mot de passe doit contenir au moins 4 caractères.");
+            return;
+        }
+
+        if (!mdp.equals(confirmMdp)) {
+            afficherErreur("Les deux mots de passe ne correspondent pas.");
             return;
         }
 
@@ -61,7 +88,7 @@ public class InscriptionController {
                 }
             }
 
-            // 2. Insérer le nouvel utilisateur (avec mot_de_passe_hashe et email par défaut)
+            // 2. Insérer le nouvel utilisateur avec le mot de passe saisi
             int idUtilisateur = -1;
             java.sql.DatabaseMetaData meta = conn.getMetaData();
             java.util.Set<String> cols = new java.util.HashSet<>();
@@ -83,15 +110,15 @@ public class InscriptionController {
             if (cols.contains("mot_de_passe_hashe")) {
                 colNames.append(", mot_de_passe_hashe");
                 placeholders.append(", ?");
-                values.add("1234");
+                values.add(mdp);
             } else if (cols.contains("mot_de_passe")) {
                 colNames.append(", mot_de_passe");
                 placeholders.append(", ?");
-                values.add("1234");
+                values.add(mdp);
             } else if (cols.contains("password")) {
                 colNames.append(", password");
                 placeholders.append(", ?");
-                values.add("1234");
+                values.add(mdp);
             }
             if (cols.contains("role")) {
                 colNames.append(", role");
@@ -111,7 +138,8 @@ public class InscriptionController {
                     }
                 }
             }
-            // 3. Créer la fiche Travailleur (avec une région initiale valide que le candidat modifiera dans son espace)
+
+            // 3. Créer la fiche Travailleur
             int defaultRegionId = 1;
             try (PreparedStatement psReg = conn.prepareStatement("SELECT id_region FROM region LIMIT 1");
                  ResultSet rsReg = psReg.executeQuery()) {
@@ -128,7 +156,9 @@ public class InscriptionController {
             userObj.setIdUtilisateur(idUtilisateur);
             userObj.setNom(nom);
             userObj.setPrenom(prenom);
+            userObj.setCin(cine);
             userObj.setTelephone(tel);
+            userObj.setMotDePasseHashe(mdp);
             userObj.setRole("CANDIDAT");
 
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/espace_candidat.fxml"));

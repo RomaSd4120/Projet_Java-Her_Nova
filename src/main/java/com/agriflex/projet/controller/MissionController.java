@@ -533,42 +533,42 @@ public class MissionController {
     }
 
     private void chargerCartesDemandesUrgentes(List<DemandePersonnel> demandes) {
-    if (vboxDemandesUrgentes == null) return;
+        if (vboxDemandesUrgentes == null) return;
 
-    vboxDemandesUrgentes.getChildren().clear();
+        vboxDemandesUrgentes.getChildren().clear();
 
-    if (demandes == null || demandes.isEmpty()) {
-        Label message = new Label("Aucune demande urgente disponible.");
-        message.setStyle(
-            "-fx-text-fill: #64748b;" +
-            "-fx-font-size: 13px;" +
-            "-fx-padding: 15px;"
-        );
+        if (demandes == null || demandes.isEmpty()) {
+            Label message = new Label("Aucune demande urgente disponible.");
+            message.setStyle(
+                "-fx-text-fill: #64748b;" +
+                "-fx-font-size: 13px;" +
+                "-fx-padding: 15px;"
+            );
 
-        vboxDemandesUrgentes.getChildren().add(message);
-        return;
+            vboxDemandesUrgentes.getChildren().add(message);
+            return;
+        }
+
+        int limite = Math.min(demandes.size(), 4);
+
+        for (int i = 0; i < limite; i++) {
+            DemandePersonnel d = demandes.get(i);
+
+            String badge = (d.getStatut() != null
+                    && d.getStatut().toLowerCase().contains("cours"))
+                    ? "En cours" : "Urgent";
+
+            vboxDemandesUrgentes.getChildren().add(
+                creerCarteDemandeUrgente(
+                    d,
+                    d.getPoste(),
+                    d.getLieu(),
+                    d.getNombreTravailleurs(),
+                    badge
+                )
+            );
+        }
     }
-
-    int limite = Math.min(demandes.size(), 4);
-
-    for (int i = 0; i < limite; i++) {
-        DemandePersonnel d = demandes.get(i);
-
-        String badge = (d.getStatut() != null
-                && d.getStatut().toLowerCase().contains("cours"))
-                ? "En cours" : "Urgent";
-
-        vboxDemandesUrgentes.getChildren().add(
-            creerCarteDemandeUrgente(
-                d,
-                d.getPoste(),
-                d.getLieu(),
-                d.getNombreTravailleurs(),
-                badge
-            )
-        );
-    }
-}
 
     private HBox creerCarteDemandeUrgente(DemandePersonnel demande, String titre, String region, int effectif, String statutBadge) {
         HBox carte = new HBox(12);
@@ -617,15 +617,31 @@ public class MissionController {
             }
         });
 
+        MenuItem itemReporter = new MenuItem("📅 Reporter la mission (+3 jours)");
+        itemReporter.setOnAction(e -> {
+            if (demande != null && confirmerAction("Reporter la mission",
+                    "Reporter la mission '" + titre + "' de 3 jours et notifier les ouvriers ?")) {
+                reporterMission(demande, 3);
+            }
+        });
+
+        MenuItem itemAnnuler = new MenuItem("❌ Annuler la mission");
+        itemAnnuler.setOnAction(e -> {
+            if (demande != null && confirmerAction("Annuler la mission",
+                    "Voulez-vous vraiment annuler la mission '" + titre + "' et alerter les ouvriers ?")) {
+                mettreAJourStatutMission(demande.getIdMission(), titre, "ANNULEE");
+            }
+        });
+
         MenuItem itemCloturer = new MenuItem("✅ Clôturer la mission");
         itemCloturer.setOnAction(e -> {
             if (demande != null && confirmerAction("Clôturer la mission",
                     "Voulez-vous vraiment marquer la mission '" + titre + "' comme Terminée ?")) {
-                mettreAJourStatutMission(demande.getIdMission(), "TERMINEE");
+                mettreAJourStatutMission(demande.getIdMission(), titre, "TERMINEE");
             }
         });
 
-        menu.getItems().addAll(itemMatcher, new SeparatorMenuItem(), itemCloturer);
+        menu.getItems().addAll(itemMatcher, new SeparatorMenuItem(), itemReporter, itemAnnuler, itemCloturer);
         carte.setOnContextMenuRequested(e -> menu.show(carte, e.getScreenX(), e.getScreenY()));
 
         return carte;
@@ -725,16 +741,70 @@ public class MissionController {
         }
     }
 
-    private void mettreAJourStatutMission(int idMission, String nouveauStatut) {
+    private void reporterMission(DemandePersonnel demande, int joursDecalage) {
+        LocalDate nouvelleDateDebut = demande.getDateDebut().plusDays(joursDecalage);
+        LocalDate nouvelleDateFin = demande.getDateFin().plusDays(joursDecalage);
+        String sql = "UPDATE demande_personnel SET date_debut = ?, date_fin = ? WHERE id_mission = ?";
+
+        try (Connection conn = Singleton.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setDate(1, Date.valueOf(nouvelleDateDebut));
+            ps.setDate(2, Date.valueOf(nouvelleDateFin));
+            ps.setInt(3, demande.getIdMission());
+            ps.executeUpdate();
+
+            notifierCandidatsMission(demande.getIdMission(),
+                "⚠️ Information importante : La mission « " + demande.getPoste() + " » prévue le "
+                + demande.getDateDebut() + " a été reportée au " + nouvelleDateDebut + ".");
+
+            chargerDonneesDashboard();
+            afficherAlerte(Alert.AlertType.INFORMATION, "Mission reportée",
+                    "La mission a été reportée au " + nouvelleDateDebut + " et les candidats ont été notifiés.");
+        } catch (Exception e) {
+            afficherAlerte(Alert.AlertType.ERROR, "Erreur SQL", e.getMessage());
+        }
+    }
+
+    private void mettreAJourStatutMission(int idMission, String poste, String nouveauStatut) {
         try (Connection conn = Singleton.getConnection();
              PreparedStatement ps = conn.prepareStatement("UPDATE demande_personnel SET statut = ? WHERE id_mission = ?")) {
             ps.setString(1, nouveauStatut);
             ps.setInt(2, idMission);
             ps.executeUpdate();
+
+            if ("ANNULEE".equalsIgnoreCase(nouveauStatut)) {
+                notifierCandidatsMission(idMission,
+                    "❌ Annulation : La mission « " + poste + " » a été annulée par l'exploitation.");
+            } else if ("TERMINEE".equalsIgnoreCase(nouveauStatut)) {
+                notifierCandidatsMission(idMission,
+                    "✅ Fin de mission : La mission « " + poste + " » est désormais clôturée. Merci pour votre travail !");
+            }
+
             chargerDonneesDashboard();
             afficherAlerte(Alert.AlertType.INFORMATION, "Statut mis à jour", "La mission est désormais : " + nouveauStatut);
         } catch (Exception e) {
             afficherAlerte(Alert.AlertType.ERROR, "Erreur SQL", e.getMessage());
+        }
+    }
+
+    private void notifierCandidatsMission(int idMission, String messageAlerte) {
+        String sqlSelect = "SELECT id_candidat FROM affectation WHERE id_mission = ?";
+        String sqlInsert = "INSERT INTO notification (id_candidat, id_mission, canal, message, statut_envoi) VALUES (?, NULL, 'ALERTE MISSION', ?, 'NON LU')";
+
+        try (Connection conn = Singleton.getConnection();
+             PreparedStatement psSelect = conn.prepareStatement(sqlSelect);
+             PreparedStatement psInsert = conn.prepareStatement(sqlInsert)) {
+            psSelect.setInt(1, idMission);
+            try (ResultSet rs = psSelect.executeQuery()) {
+                while (rs.next()) {
+                    psInsert.setInt(1, rs.getInt("id_candidat"));
+                    psInsert.setString(2, messageAlerte);
+                    psInsert.addBatch();
+                }
+                psInsert.executeBatch();
+            }
+        } catch (Exception e) {
+            System.err.println("Erreur envoi notification mission : " + e.getMessage());
         }
     }
 
@@ -747,56 +817,56 @@ public class MissionController {
     @FXML public void afficherVuePlanning() { basculerVue(vuePlanning, btnNavPlanning); }
 
     private void chargerRapports() {
-    try {
-        vboxRapports.getChildren().clear();
+        try {
+            vboxRapports.getChildren().clear();
 
-        for (Rapport rapport : rapportService.obtenirTousLesRapports()) {
+            for (Rapport rapport : rapportService.obtenirTousLesRapports()) {
 
-            VBox carte = new VBox(8);
-            carte.setStyle("-fx-background-color: white; -fx-padding: 18; -fx-background-radius: 10;");
+                VBox carte = new VBox(8);
+                carte.setStyle("-fx-background-color: white; -fx-padding: 18; -fx-background-radius: 10;");
 
-            Label titre = new Label(rapport.getTitre());
-            titre.setStyle("-fx-font-size: 17px; -fx-font-weight: bold;");
+                Label titre = new Label(rapport.getTitre());
+                titre.setStyle("-fx-font-size: 17px; -fx-font-weight: bold;");
 
-            Label description = new Label(rapport.getDescription());
+                Label description = new Label(rapport.getDescription());
 
-            Label valeur = new Label(String.valueOf(rapport.getValeur()));
-            valeur.setStyle("-fx-font-size: 25px; -fx-font-weight: bold; -fx-text-fill: #2563EB;");
+                Label valeur = new Label(String.valueOf(rapport.getValeur()));
+                valeur.setStyle("-fx-font-size: 25px; -fx-font-weight: bold; -fx-text-fill: #2563EB;");
 
-            carte.getChildren().addAll(titre, description, valeur);
-            vboxRapports.getChildren().add(carte);
+                carte.getChildren().addAll(titre, description, valeur);
+                vboxRapports.getChildren().add(carte);
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
         }
-
-    } catch (Exception e) {
-        e.printStackTrace();
     }
-}
 
     private void basculerVue(ScrollPane vueActive, Button btnActif) {
 
-    for (ScrollPane sp : new ScrollPane[]{
-            vueDashboard, vueDemandes, vueCandidats,
-            vuePlanning, vueRapports
-    }) {
-        if (sp != null) {
-            sp.setVisible(sp == vueActive);
-            sp.setManaged(sp == vueActive);
+        for (ScrollPane sp : new ScrollPane[]{
+                vueDashboard, vueDemandes, vueCandidats,
+                vuePlanning, vueRapports
+        }) {
+            if (sp != null) {
+                sp.setVisible(sp == vueActive);
+                sp.setManaged(sp == vueActive);
+            }
         }
-    }
 
-    for (Button btn : new Button[]{
-            btnNavDashboard, btnNavCandidats,
-            btnNavDemandes, btnNavPlanning, btnNavRapports
-    }) {
-        if (btn != null) {
-            if (btn == btnActif) {
-                btn.setStyle("-fx-background-color: #1E293B; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;");
-            } else {
-                btn.setStyle("-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;");
+        for (Button btn : new Button[]{
+                btnNavDashboard, btnNavCandidats,
+                btnNavDemandes, btnNavPlanning, btnNavRapports
+        }) {
+            if (btn != null) {
+                if (btn == btnActif) {
+                    btn.setStyle("-fx-background-color: #1E293B; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;");
+                } else {
+                    btn.setStyle("-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;");
+                }
             }
         }
     }
-}
 
     @FXML
     private void handleDeconnexion(ActionEvent event) {
@@ -831,56 +901,57 @@ public class MissionController {
         alert.setContentText(message);
         alert.showAndWait();
     }
+
     private BarChart<String, Number> creerGraphiqueRegional(
         List<StatistiqueRegion> statistiques) {
 
-    CategoryAxis axeX = new CategoryAxis();
-    axeX.setLabel("Régions");
+        CategoryAxis axeX = new CategoryAxis();
+        axeX.setLabel("Régions");
 
-    NumberAxis axeY = new NumberAxis();
-    axeY.setLabel("Nombre de travailleurs");
+        NumberAxis axeY = new NumberAxis();
+        axeY.setLabel("Nombre de travailleurs");
 
-    BarChart<String, Number> graphique =
-            new BarChart<>(axeX, axeY);
+        BarChart<String, Number> graphique =
+                new BarChart<>(axeX, axeY);
 
-    graphique.setTitle("Répartition des travailleurs par région");
-    graphique.setLegendVisible(false);
-    graphique.setAnimated(false);
-    graphique.setPrefHeight(280);
-    graphique.setMinHeight(220);
+        graphique.setTitle("Répartition des travailleurs par région");
+        graphique.setLegendVisible(false);
+        graphique.setAnimated(false);
+        graphique.setPrefHeight(280);
+        graphique.setMinHeight(220);
 
-    XYChart.Series<String, Number> serie = new XYChart.Series<>();
+        XYChart.Series<String, Number> serie = new XYChart.Series<>();
 
-    for (StatistiqueRegion statistique : statistiques) {
-        serie.getData().add(
-                new XYChart.Data<>(
-                        statistique.getNomRegion(),
-                        statistique.getTotalTravailleurs()
-                )
-        );
-    }
+        for (StatistiqueRegion statistique : statistiques) {
+            serie.getData().add(
+                    new XYChart.Data<>(
+                            statistique.getNomRegion(),
+                            statistique.getTotalTravailleurs()
+                    )
+            );
+        }
 
-    graphique.getData().add(serie);
+        graphique.getData().add(serie);
 
-    return graphique;
+        return graphique;
     }
 
     @FXML
-private void afficherVueRapports(javafx.event.ActionEvent event) {
-    try {
-        javafx.scene.control.Alert alert = new javafx.scene.control.Alert(
-                javafx.scene.control.Alert.AlertType.INFORMATION);
-        alert.setTitle("Rapports");
-        alert.setHeaderText(null);
-        alert.setContentText("Ouverture de la vue des rapports.");
-        alert.showAndWait();
-    } catch (Exception e) {
-        javafx.scene.control.Alert alert = new javafx.scene.control.Alert(
-                javafx.scene.control.Alert.AlertType.ERROR);
-        alert.setTitle("Erreur");
-        alert.setHeaderText(null);
-        alert.setContentText("Impossible d'afficher les rapports : " + e.getMessage());
-        alert.showAndWait();
+    private void afficherVueRapports(javafx.event.ActionEvent event) {
+        try {
+            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(
+                    javafx.scene.control.Alert.AlertType.INFORMATION);
+            alert.setTitle("Rapports");
+            alert.setHeaderText(null);
+            alert.setContentText("Ouverture de la vue des rapports.");
+            alert.showAndWait();
+        } catch (Exception e) {
+            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(
+                    javafx.scene.control.Alert.AlertType.ERROR);
+            alert.setTitle("Erreur");
+            alert.setHeaderText(null);
+            alert.setContentText("Impossible d'afficher les rapports : " + e.getMessage());
+            alert.showAndWait();
+        }
     }
-}
 }

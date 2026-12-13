@@ -3,10 +3,14 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.Circle?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.shape.Rectangle?>
 
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.agriflex.projet.controller.CandidatController"
-            prefWidth="1150.0" prefHeight="740.0" stylesheets="@style.css">
+            prefWidth="1180.0" prefHeight="760.0" stylesheets="@style.css">
 
     <!-- SIDEBAR GAUCHE -->
     <left>
@@ -17,11 +21,15 @@
                 <Label text="Espace Ouvrier Agricole" styleClass="logo-subtitle"/>
             </VBox>
 
-            <Button fx:id="btnNavProfil" text="👤  Mon Profil" onAction="#handleAfficherProfil"
+            <Button fx:id="btnNavInfos" text="👤  Mon Profil" onAction="#handleAfficherInfos"
+                    maxWidth="Infinity" styleClass="nav-btn"/>
+            <Button fx:id="btnNavProfil" text="🌱  Compétences" onAction="#handleAfficherProfil"
                     maxWidth="Infinity" styleClass="nav-btn"/>
             <Button fx:id="btnNavMissions" text="📋  Offres de Mission" onAction="#handleAfficherMissions"
                     maxWidth="Infinity" styleClass="nav-btn-active"/>
-
+            <Button fx:id="btnNavContrats" text="📝  Contrats &amp; Congés" onAction="#handleAfficherContrats"
+                    maxWidth="Infinity" styleClass="nav-btn"/>
+            <Button fx:id="btnNavNotifications" onAction="#handleAfficherNotifications" styleClass="nav-btn" text="🔔  Notifications"/>
             <Region VBox.vgrow="ALWAYS"/>
 
             <Button text="  Déconnexion" onAction="#handleDeconnexion" maxWidth="Infinity" styleClass="nav-btn"/>
@@ -31,7 +39,7 @@
     <!-- CONTENU PRINCIPAL DROITE -->
     <center>
         <VBox spacing="0">
-            <!-- HEADER TOP (Sans emoji et sans badge Disponible) -->
+            <!-- HEADER TOP -->
             <HBox alignment="CENTER_LEFT" spacing="15.0" style="-fx-padding: 20 30 12 30; -fx-background-color: white; -fx-border-color: #E5E7EB; -fx-border-width: 0 0 1 0;">
                 <VBox spacing="3.0">
                     <Label fx:id="lblNomCandidat" text="Bonjour, Ouvrier"
@@ -44,13 +52,11 @@
             <ScrollPane fitToWidth="true" style="-fx-background-color: transparent; -fx-background: #F7F9F8;">
                 <StackPane style="-fx-padding: 20 30 30 30;">
 
-                    <!-- ==================== VUE 1 : OFFRES DE MISSION (AFFICHÉE EN PREMIER) ==================== -->
+                    <!-- ==================== VUE 1 : OFFRES DE MISSION ==================== -->
                     <VBox fx:id="paneMissions" spacing="22.0">
-
-                        <!-- 1. OFFRES DE MISSION REÇUES (EN PREMIER) -->
                         <VBox spacing="14.0" styleClass="card">
                             <HBox alignment="CENTER_LEFT">
-                                <Label text="1. Offres de Mission Reçues " styleClass="section-title"/>
+                                <Label text=" Offres de Mission Reçues " styleClass="section-title"/>
                                 <Region HBox.hgrow="ALWAYS"/>
                                 <Label text="Sélectionnez une offre puis répondez" style="-fx-text-fill: #6B7280; -fx-font-size: 12px;"/>
                             </HBox>
@@ -71,9 +77,8 @@
                             </HBox>
                         </VBox>
 
-                        <!-- 2. DISPONIBILITÉ ET RÉGION ACTUELLE (EN SECOND) -->
                         <VBox spacing="14.0" styleClass="card">
-                            <Label text="2. Disponibilité et Région Actuelle" styleClass="section-title"/>
+                            <Label text=" Disponibilité et Région Actuelle" styleClass="section-title"/>
 
                             <HBox spacing="15.0" alignment="CENTER_LEFT">
                                 <Label text="Statut actuel :" styleClass="field-label"/>
@@ -89,7 +94,7 @@
                         </VBox>
                     </VBox>
 
-                    <!-- ==================== VUE 2 : MON PROFIL (AUDIO + COMPÉTENCES PAR ICÔNES) ==================== -->
+                    <!-- ==================== VUE 2 : MON SAVOIR-FAIRE (AUDIO + COMPÉTENCES) ==================== -->
                     <VBox fx:id="paneProfil" spacing="22.0" visible="false" managed="false">
 
                         <!-- CARTE A : PROFIL AUDIO -->
@@ -99,116 +104,367 @@
                                    style="-fx-text-fill: #6B7280; -fx-font-size: 13px;"/>
 
                             <HBox spacing="12.0" alignment="CENTER_LEFT"
-                                  style="-fx-background-color: #F7F9F8; -fx-padding: 15; -fx-background-radius: 10; -fx-border-color: #D1E2DD; -fx-border-radius: 10;">
-                                <Button fx:id="btnEnregistrerAudio" text=" Enregistrer ma voix" onAction="#handleEnregistrerAudio" styleClass="btn-secondary"/>
-                                <Button fx:id="btnArreterAudio" text=" Arrêter" onAction="#handleArreterAudio" disable="true" styleClass="btn-primary-solid"/>
-                                <Button fx:id="btnEcouterAudio" text=" Écouter " onAction="#handleEcouterAudio" styleClass="btn-primary"/>
-                                <Label fx:id="lblStatutAudio" text="Aucune note vocale enregistrée" style="-fx-text-fill: #6B7280; -fx-font-style: italic;"/>
+                                  style="-fx-background-color: #F7F9F8; -fx-padding: 10 18 10 18; -fx-background-radius: 30; -fx-border-color: #D1E2DD; -fx-border-radius: 30;">
+                                <Button fx:id="btnSupprimerAudio" text="🗑" onAction="#handleSupprimerAudio"
+                                        visible="false" managed="false"
+                                        style="-fx-background-color: #FEE2E2; -fx-text-fill: #DC2626; -fx-font-size: 14px; -fx-background-radius: 50; -fx-min-width: 36; -fx-min-height: 36; -fx-cursor: hand;"/>
+
+                                <HBox fx:id="boxTimerAudio" alignment="CENTER_LEFT" spacing="8.0" visible="false" managed="false">
+                                    <Circle fx:id="dotEnregistrement" radius="5.0" fill="#DC2626"/>
+                                    <Label fx:id="lblTimerAudio" text="0:00"
+                                           style="-fx-font-family: 'Consolas', monospace; -fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1F2937;"/>
+                                </HBox>
+
+                                <StackPane HBox.hgrow="ALWAYS" alignment="CENTER_LEFT">
+                                    <Label fx:id="lblStatutAudio" text="Aucune note vocale enregistrée"
+                                           style="-fx-text-fill: #6B7280; -fx-font-style: italic;"/>
+                                    <HBox fx:id="boxWaveform" alignment="CENTER" spacing="3.0" visible="false" managed="false" prefHeight="30.0"/>
+                                </StackPane>
+
+                                <Button fx:id="btnEcouterAudio" text="▶ Écouter" onAction="#handleEcouterAudio"
+                                        visible="false" managed="false"
+                                        styleClass="btn-primary" style="-fx-background-radius: 20; -fx-padding: 8 16;"/>
+
+                                <Button fx:id="btnEnregistrerAudio" text="🎙 Enregistrer ma voix" onAction="#handleEnregistrerAudio"
+                                        styleClass="btn-secondary" style="-fx-background-radius: 25; -fx-padding: 8 18;"/>
+
+                                <Button fx:id="btnArreterAudio" text="⏹ Terminer" onAction="#handleArreterAudio"
+                                        visible="false" managed="false"
+                                        styleClass="btn-primary" style="-fx-background-color: #DC2626; -fx-background-radius: 25; -fx-padding: 8 18;"/>
                             </HBox>
                         </VBox>
 
-                        <!-- CARTE B : MES COMPÉTENCES AVEC ICÔNES -->
-                        <VBox spacing="15.0" styleClass="card">
+                        <!-- CARTE B : MES COMPÉTENCES (SÉLECTION) -->
+                        <VBox spacing="16.0" styleClass="card">
                             <Label text=" Mes Compétences Agricoles " styleClass="section-title"/>
 
-                            <!-- Grille de cartes icônes (2 lignes x 3 colonnes) -->
-                            <GridPane hgap="15.0" vgap="15.0">
+                            <GridPane hgap="18.0" vgap="18.0">
                                 <columnConstraints>
-                                    <ColumnConstraints percentWidth="33.3"/>
-                                    <ColumnConstraints percentWidth="33.3"/>
-                                    <ColumnConstraints percentWidth="33.3"/>
+                                    <ColumnConstraints percentWidth="50.0"/>
+                                    <ColumnConstraints percentWidth="50.0"/>
                                 </columnConstraints>
 
-                                <!-- Carte 1 -->
-                                <Button onAction="#handleAddTomates" maxWidth="Infinity" prefHeight="85.0" styleClass="skill-card" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                                <Button onAction="#handleAddTomates" maxWidth="Infinity" prefHeight="135.0" alignment="CENTER_LEFT" styleClass="skill-card" GridPane.columnIndex="0" GridPane.rowIndex="0">
                                     <graphic>
-                                        <HBox alignment="CENTER_LEFT" spacing="14.0">
-                                            <Label text="🍅" style="-fx-font-size: 30px; -fx-background-color: #FEE2E2; -fx-padding: 10; -fx-background-radius: 12;"/>
-                                            <VBox alignment="CENTER_LEFT" spacing="2.0">
-                                                <Label text="Récolte de tomates" style="-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #111827;"/>
-                                                <Label text="Serres et plein champ" style="-fx-font-size: 12px; -fx-text-fill: #6B7280;"/>
+                                        <HBox alignment="CENTER_LEFT" spacing="18.0">
+                                            <ImageView fitWidth="145.0" fitHeight="110.0" preserveRatio="false">
+                                                <image><Image url="@/images/tomates.jpg"/></image>
+                                                <clip><Rectangle width="145.0" height="110.0" arcWidth="18.0" arcHeight="18.0"/></clip>
+                                            </ImageView>
+                                            <VBox alignment="CENTER_LEFT" spacing="6.0">
+                                                <Label text="Récolte de tomates" wrapText="true" style="-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #111827;"/>
+                                                <Label text="Serres et plein champ" wrapText="true" style="-fx-font-size: 13.5px; -fx-text-fill: #6B7280;"/>
                                             </VBox>
                                         </HBox>
                                     </graphic>
                                 </Button>
 
-                                <!-- Carte 2 -->
-                                <Button onAction="#handleAddAgrumes" maxWidth="Infinity" prefHeight="85.0" styleClass="skill-card" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                                <Button onAction="#handleAddAgrumes" maxWidth="Infinity" prefHeight="135.0" alignment="CENTER_LEFT" styleClass="skill-card" GridPane.columnIndex="1" GridPane.rowIndex="0">
                                     <graphic>
-                                        <HBox alignment="CENTER_LEFT" spacing="14.0">
-                                            <Label text="🍊" style="-fx-font-size: 30px; -fx-background-color: #FFEDD5; -fx-padding: 10; -fx-background-radius: 12;"/>
-                                            <VBox alignment="CENTER_LEFT" spacing="2.0">
-                                                <Label text="Cueillette des agrumes" style="-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #111827;"/>
-                                                <Label text="Oranges, clémentines..." style="-fx-font-size: 12px; -fx-text-fill: #6B7280;"/>
+                                        <HBox alignment="CENTER_LEFT" spacing="18.0">
+                                            <ImageView fitWidth="145.0" fitHeight="110.0" preserveRatio="false">
+                                                <image><Image url="@/images/agrumes.jpg"/></image>
+                                                <clip><Rectangle width="145.0" height="110.0" arcWidth="18.0" arcHeight="18.0"/></clip>
+                                            </ImageView>
+                                            <VBox alignment="CENTER_LEFT" spacing="6.0">
+                                                <Label text="Cueillette des agrumes" wrapText="true" style="-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #111827;"/>
+                                                <Label text="Oranges, clémentines..." wrapText="true" style="-fx-font-size: 13.5px; -fx-text-fill: #6B7280;"/>
                                             </VBox>
                                         </HBox>
                                     </graphic>
                                 </Button>
 
-                                <!-- Carte 3 -->
-                                <Button onAction="#handleAddTracteur" maxWidth="Infinity" prefHeight="85.0" styleClass="skill-card" GridPane.columnIndex="2" GridPane.rowIndex="0">
+                                <Button onAction="#handleAddTracteur" maxWidth="Infinity" prefHeight="135.0" alignment="CENTER_LEFT" styleClass="skill-card" GridPane.columnIndex="0" GridPane.rowIndex="1">
                                     <graphic>
-                                        <HBox alignment="CENTER_LEFT" spacing="14.0">
-                                            <Label text="🚜" style="-fx-font-size: 30px; -fx-background-color: #DCFCE7; -fx-padding: 10; -fx-background-radius: 12;"/>
-                                            <VBox alignment="CENTER_LEFT" spacing="2.0">
-                                                <Label text="Conduite de tracteur" style="-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #111827;"/>
-                                                <Label text="Labour et transport" style="-fx-font-size: 12px; -fx-text-fill: #6B7280;"/>
+                                        <HBox alignment="CENTER_LEFT" spacing="18.0">
+                                            <ImageView fitWidth="145.0" fitHeight="110.0" preserveRatio="false">
+                                                <image><Image url="@/images/tracteur.jpg"/></image>
+                                                <clip><Rectangle width="145.0" height="110.0" arcWidth="18.0" arcHeight="18.0"/></clip>
+                                            </ImageView>
+                                            <VBox alignment="CENTER_LEFT" spacing="6.0">
+                                                <Label text="Conduite de tracteur" wrapText="true" style="-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #111827;"/>
+                                                <Label text="Labour et transport" wrapText="true" style="-fx-font-size: 13.5px; -fx-text-fill: #6B7280;"/>
                                             </VBox>
                                         </HBox>
                                     </graphic>
                                 </Button>
 
-                                <!-- Carte 4 -->
-                                <Button onAction="#handleAddIrrigation" maxWidth="Infinity" prefHeight="85.0" styleClass="skill-card" GridPane.columnIndex="0" GridPane.rowIndex="1">
+                                <Button onAction="#handleAddIrrigation" maxWidth="Infinity" prefHeight="135.0" alignment="CENTER_LEFT" styleClass="skill-card" GridPane.columnIndex="1" GridPane.rowIndex="1">
                                     <graphic>
-                                        <HBox alignment="CENTER_LEFT" spacing="14.0">
-                                            <Label text="💧" style="-fx-font-size: 30px; -fx-background-color: #DBEAFE; -fx-padding: 10; -fx-background-radius: 12;"/>
-                                            <VBox alignment="CENTER_LEFT" spacing="2.0">
-                                                <Label text="Système d'irrigation" style="-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #111827;"/>
-                                                <Label text="Goutte-à-goutte" style="-fx-font-size: 12px; -fx-text-fill: #6B7280;"/>
+                                        <HBox alignment="CENTER_LEFT" spacing="18.0">
+                                            <ImageView fitWidth="145.0" fitHeight="110.0" preserveRatio="false">
+                                                <image><Image url="@/images/irrigation.jpg"/></image>
+                                                <clip><Rectangle width="145.0" height="110.0" arcWidth="18.0" arcHeight="18.0"/></clip>
+                                            </ImageView>
+                                            <VBox alignment="CENTER_LEFT" spacing="6.0">
+                                                <Label text="Système d'irrigation" wrapText="true" style="-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #111827;"/>
+                                                <Label text="Goutte-à-goutte" wrapText="true" style="-fx-font-size: 13.5px; -fx-text-fill: #6B7280;"/>
                                             </VBox>
                                         </HBox>
                                     </graphic>
                                 </Button>
 
-                                <!-- Carte 5 -->
-                                <Button onAction="#handleAddTaille" maxWidth="Infinity" prefHeight="85.0" styleClass="skill-card" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                <Button onAction="#handleAddTaille" maxWidth="Infinity" prefHeight="135.0" alignment="CENTER_LEFT" styleClass="skill-card" GridPane.columnIndex="0" GridPane.rowIndex="2">
                                     <graphic>
-                                        <HBox alignment="CENTER_LEFT" spacing="14.0">
-                                            <Label text="✂" style="-fx-font-size: 30px; -fx-background-color: #F3E8FF; -fx-padding: 10; -fx-background-radius: 12;"/>
-                                            <VBox alignment="CENTER_LEFT" spacing="2.0">
-                                                <Label text="Taille et Entretien" style="-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #111827;"/>
-                                                <Label text="Arbres fruitiers et vignes" style="-fx-font-size: 12px; -fx-text-fill: #6B7280;"/>
+                                        <HBox alignment="CENTER_LEFT" spacing="18.0">
+                                            <ImageView fitWidth="145.0" fitHeight="110.0" preserveRatio="false">
+                                                <image><Image url="@/images/taille.jpg"/></image>
+                                                <clip><Rectangle width="145.0" height="110.0" arcWidth="18.0" arcHeight="18.0"/></clip>
+                                            </ImageView>
+                                            <VBox alignment="CENTER_LEFT" spacing="6.0">
+                                                <Label text="Taille et Entretien" wrapText="true" style="-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #111827;"/>
+                                                <Label text="Arbres fruitiers et vignes" wrapText="true" style="-fx-font-size: 13.5px; -fx-text-fill: #6B7280;"/>
                                             </VBox>
                                         </HBox>
                                     </graphic>
                                 </Button>
 
-                                <!-- Carte 6 -->
-                                <Button onAction="#handleAddPlantation" maxWidth="Infinity" prefHeight="85.0" styleClass="skill-card" GridPane.columnIndex="2" GridPane.rowIndex="1">
+                                <Button onAction="#handleAddPlantation" maxWidth="Infinity" prefHeight="135.0" alignment="CENTER_LEFT" styleClass="skill-card" GridPane.columnIndex="1" GridPane.rowIndex="2">
                                     <graphic>
-                                        <HBox alignment="CENTER_LEFT" spacing="14.0">
-                                            <Label text="🌱" style="-fx-font-size: 30px; -fx-background-color: #FEF9C3; -fx-padding: 10; -fx-background-radius: 12;"/>
-                                            <VBox alignment="CENTER_LEFT" spacing="2.0">
-                                                <Label text="Semis et Plantation" style="-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #111827;"/>
-                                                <Label text="Maraîchage et pépinière" style="-fx-font-size: 12px; -fx-text-fill: #6B7280;"/>
+                                        <HBox alignment="CENTER_LEFT" spacing="18.0">
+                                            <ImageView fitWidth="145.0" fitHeight="110.0" preserveRatio="false">
+                                                <image><Image url="@/images/plantation.jpg"/></image>
+                                                <clip><Rectangle width="145.0" height="110.0" arcWidth="18.0" arcHeight="18.0"/></clip>
+                                            </ImageView>
+                                            <VBox alignment="CENTER_LEFT" spacing="6.0">
+                                                <Label text="Semis et Plantation" wrapText="true" style="-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #111827;"/>
+                                                <Label text="Maraîchage et pépinière" wrapText="true" style="-fx-font-size: 13.5px; -fx-text-fill: #6B7280;"/>
+                                            </VBox>
+                                        </HBox>
+                                    </graphic>
+                                </Button>
+
+                                <Button onAction="#handleAddPepiniere" maxWidth="Infinity" prefHeight="135.0" alignment="CENTER_LEFT" styleClass="skill-card" GridPane.columnIndex="0" GridPane.rowIndex="3">
+                                    <graphic>
+                                        <HBox alignment="CENTER_LEFT" spacing="18.0">
+                                            <ImageView fitWidth="145.0" fitHeight="110.0" preserveRatio="false">
+                                                <image><Image url="@/images/pepiniere.jpg"/></image>
+                                                <clip><Rectangle width="145.0" height="110.0" arcWidth="18.0" arcHeight="18.0"/></clip>
+                                            </ImageView>
+                                            <VBox alignment="CENTER_LEFT" spacing="6.0">
+                                                <Label text="Travaux en pépinière" wrapText="true" style="-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #111827;"/>
+                                                <Label text="Production et soin des plants" wrapText="true" style="-fx-font-size: 13.5px; -fx-text-fill: #6B7280;"/>
+                                            </VBox>
+                                        </HBox>
+                                    </graphic>
+                                </Button>
+
+                                <Button onAction="#handleAddMaraichage" maxWidth="Infinity" prefHeight="135.0" alignment="CENTER_LEFT" styleClass="skill-card" GridPane.columnIndex="1" GridPane.rowIndex="3">
+                                    <graphic>
+                                        <HBox alignment="CENTER_LEFT" spacing="18.0">
+                                            <ImageView fitWidth="145.0" fitHeight="110.0" preserveRatio="false">
+                                                <image><Image url="@/images/maraichage.jpg"/></image>
+                                                <clip><Rectangle width="145.0" height="110.0" arcWidth="18.0" arcHeight="18.0"/></clip>
+                                            </ImageView>
+                                            <VBox alignment="CENTER_LEFT" spacing="6.0">
+                                                <Label text="Culture maraîchère" wrapText="true" style="-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #111827;"/>
+                                                <Label text="Récolte légumes et plein champ" wrapText="true" style="-fx-font-size: 13.5px; -fx-text-fill: #6B7280;"/>
                                             </VBox>
                                         </HBox>
                                     </graphic>
                                 </Button>
                             </GridPane>
 
-                            <!-- Ajout libre -->
                             <HBox spacing="10.0" alignment="CENTER_LEFT">
                                 <TextField fx:id="txtCompetenceLibre" promptText="Autre compétence (optionnel)..." prefWidth="320.0"/>
                                 <Button text="+ Ajouter" onAction="#handleAddCompetenceLibre" styleClass="btn-primary"/>
                             </HBox>
 
-                            <Label text="Compétences enregistrées sur votre profil :" styleClass="field-label"/>
-                            <ListView fx:id="listCompetences" prefHeight="120.0" style="-fx-background-radius: 8;"/>
-                            <HBox alignment="CENTER_RIGHT">
-                                <Button text="Supprimer " onAction="#handleSupprimerCompetence" styleClass="btn-primary"/>
+                            <Label text="Compétences enregistrées sur votre profil :" style="-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #0F172A;"/>
+                            <FlowPane fx:id="flowCapsulesCompetences" hgap="10.0" vgap="10.0"
+                            style="-fx-background-color: #F8FAFC; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12; -fx-padding: 16;"/>
+                        </VBox>
+                    </VBox>
+
+                    <!-- ==================== VUE 3 : MON PROFIL (STYLE PRO + COMPÉTENCES CHOISIES + INFOS COMPLÉMENTAIRES) ==================== -->
+                    <VBox fx:id="paneInfos" spacing="20.0" visible="false" managed="false">
+
+                        <!-- 1. CARTE EN-TÊTE IDENTITÉ + BOUTON MODIFIER LE PROFIL -->
+                        <VBox spacing="16.0" styleClass="card">
+                            <HBox alignment="CENTER_LEFT" spacing="18.0">
+                                <!-- Avatar Initiales -->
+                                <StackPane prefWidth="64.0" prefHeight="64.0"
+                                           style="-fx-background-color: #E6F6F0; -fx-background-radius: 14; -fx-border-color: #A7F3D0; -fx-border-radius: 14;">
+                                    <Label fx:id="lblAvatarInitiales" text="AB"
+                                           style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #0E7C5B;"/>
+                                </StackPane>
+
+                                <!-- Infos principales -->
+                                <VBox spacing="5.0" HBox.hgrow="ALWAYS">
+                                    <Label fx:id="lblProfilNomComplet" text="Ouvrier Agricole"
+                                           style="-fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
+                                    <Label text="Ouvrier Agricole Polyvalent"
+                                           style="-fx-font-size: 13px; -fx-text-fill: #6B7280;"/>
+                                    <HBox spacing="18.0" alignment="CENTER_LEFT" style="-fx-padding: 2 0 0 0;">
+                                        <Label fx:id="lblProfilRegion" text="⌖ Région non définie"
+                                               style="-fx-font-size: 13px; -fx-text-fill: #374151;"/>
+                                        <Label fx:id="lblProfilTel" text="📞 0600000000"
+                                               style="-fx-font-size: 13px; -fx-text-fill: #374151;"/>
+                                        <Label fx:id="lblProfilCin" text="[ID] CINE : --"
+                                               style="-fx-font-size: 13px; -fx-text-fill: #374151;"/>
+                                    </HBox>
+                                </VBox>
+
+                                <!-- Bouton Modifier le profil -->
+                                <Button fx:id="btnToggleModifierProfil" text="Modifier le profil" onAction="#handleToggleModifierProfil"
+                                        styleClass="btn-secondary" style="-fx-padding: 9 16; -fx-font-size: 13px;"/>
                             </HBox>
+
+                            <!-- FORMULAIRE DÉPLIABLE : MODIFICATION DES COORDONNÉES & MOT DE PASSE -->
+                            <VBox fx:id="boxEditionProfil" spacing="14.0" visible="false" managed="false"
+                                  style="-fx-background-color: #F9FAFB; -fx-padding: 18; -fx-background-radius: 10; -fx-border-color: #E5E7EB; -fx-border-radius: 10;">
+                                <Label text="Modifier mes coordonnées et mon mot de passe" style="-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #111827;"/>
+
+                                <GridPane hgap="18.0" vgap="12.0">
+                                    <columnConstraints>
+                                        <ColumnConstraints percentWidth="50.0"/>
+                                        <ColumnConstraints percentWidth="50.0"/>
+                                    </columnConstraints>
+
+                                    <VBox spacing="5.0" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                                        <Label text="Nom *" style="-fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                                        <TextField fx:id="txtProfilNom" promptText="Votre nom" style="-fx-padding: 9 12;"/>
+                                    </VBox>
+
+                                    <VBox spacing="5.0" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                                        <Label text="Prénom *" style="-fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                                        <TextField fx:id="txtProfilPrenom" promptText="Votre prénom" style="-fx-padding: 9 12;"/>
+                                    </VBox>
+
+                                    <VBox spacing="5.0" GridPane.columnIndex="0" GridPane.rowIndex="1">
+                                        <Label text="Numéro CINE *" style="-fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                                        <TextField fx:id="txtProfilCine" promptText="Ex: BB230943" style="-fx-padding: 9 12;"/>
+                                    </VBox>
+
+                                    <VBox spacing="5.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                        <Label text="Numéro de téléphone *" style="-fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                                        <TextField fx:id="txtProfilTelephone" promptText="Ex: 0612345678" style="-fx-padding: 9 12;"/>
+                                    </VBox>
+
+                                    <VBox spacing="5.0" GridPane.columnIndex="0" GridPane.rowIndex="2">
+                                        <Label text="Nouveau mot de passe (optionnel)" style="-fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                                        <PasswordField fx:id="txtNouveauMotDePasse" promptText="••••••••" style="-fx-padding: 9 12;"/>
+                                    </VBox>
+
+                                    <VBox spacing="5.0" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                                        <Label text="Confirmer le mot de passe" style="-fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                                        <PasswordField fx:id="txtConfirmerMotDePasse" promptText="••••••••" style="-fx-padding: 9 12;"/>
+                                    </VBox>
+                                </GridPane>
+
+                                <HBox alignment="CENTER_RIGHT">
+                                    <Button text="Enregistrer mes coordonnées" onAction="#handleSaveInfosProfil" styleClass="btn-primary"/>
+                                </HBox>
+                            </VBox>
+                        </VBox>
+
+                        <!-- 2. CARTE MES COMPÉTENCES AGRICOLES (UNIQUEMENT CELLES CHOISIES PAR LE CANDIDAT) -->
+                        <VBox spacing="12.0" styleClass="card">
+                            <HBox alignment="CENTER_LEFT">
+                                <VBox spacing="2.0">
+                                    <Label text="🌱 Mes Compétences Agricoles" styleClass="section-title"/>
+                                    <Label text="Savoir-faire et interventions sélectionnés sur votre profil"
+                                           style="-fx-text-fill: #6B7280; -fx-font-size: 12.5px;"/>
+                                </VBox>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button text="+ Gérer mes compétences" onAction="#handleAfficherProfil"
+                                        style="-fx-background-color: transparent; -fx-text-fill: #0E7C5B; -fx-font-weight: bold; -fx-cursor: hand;"/>
+                            </HBox>
+
+                            <FlowPane fx:id="paneMesCompetencesProfil" hgap="16.0" vgap="16.0" prefWrapLength="820.0"/>
+                        </VBox>
+
+                        <!-- 3. CARTE INFORMATIONS COMPLÉMENTAIRES -->
+                        <VBox spacing="14.0" styleClass="card">
+                            <Label text="ⓘ Informations Complémentaires" styleClass="section-title"/>
+                            <Label text="Détails professionnels" style="-fx-font-weight: bold; -fx-text-fill: #374151; -fx-font-size: 13px;"/>
+
+                            <GridPane hgap="24.0" vgap="14.0">
+                                <columnConstraints>
+                                    <ColumnConstraints percentWidth="33.3"/>
+                                    <ColumnConstraints percentWidth="33.3"/>
+                                    <ColumnConstraints percentWidth="33.3"/>
+                                </columnConstraints>
+
+                                <!-- Logement -->
+                                <VBox spacing="6.0" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                                    <Label text="Logement :" style="-fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                                    <ComboBox fx:id="cbLogement" maxWidth="Infinity" promptText="Choisir..."/>
+                                </VBox>
+
+                                <!-- Mobilité -->
+                                <VBox spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                                    <Label text="Mobilité :" style="-fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                                    <ComboBox fx:id="cbMobilite" maxWidth="Infinity" promptText="Choisir..."/>
+                                </VBox>
+
+                                <!-- Langues -->
+                                <VBox spacing="6.0" GridPane.columnIndex="2" GridPane.rowIndex="0">
+                                    <Label text="Langues parlées :" style="-fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                                    <TextField fx:id="txtLangues" promptText="Ex: Darija, Amazigh, Français basique" style="-fx-padding: 8 12;"/>
+                                </VBox>
+                            </GridPane>
+
+                            <HBox alignment="CENTER_RIGHT" style="-fx-padding: 6 0 0 0;">
+                                <Button text="Enregistrer les modifications" onAction="#handleSaveInfosComplementaires"
+                                        styleClass="btn-primary" style="-fx-padding: 11 24; -fx-font-size: 13.5px;"/>
+                            </HBox>
+                        </VBox>
+                    </VBox>
+
+                    <!-- ==================== VUE 4 : CONTRATS & DEMANDES DE CONGÉ ==================== -->
+                    <VBox fx:id="paneContratsConges" spacing="22.0" visible="false" managed="false">
+
+                        <!-- Carte 1 : Type de contrat souhaité -->
+                        <VBox spacing="14.0" styleClass="card">
+                            <Label text="📄 Type de Contrat Souhaité" styleClass="section-title"/>
+                            <Label text="Indiquez le type de contrat agricole que vous recherchez en priorité."
+                                   style="-fx-text-fill: #6B7280; -fx-font-size: 13px;"/>
+
+                            <HBox spacing="15.0" alignment="CENTER_LEFT">
+                                <Label text="Contrat souhaité :" styleClass="field-label"/>
+                                <ComboBox fx:id="cbTypeContrat" prefWidth="300.0" promptText="Sélectionner un type de contrat..."/>
+                                <Button text="Enregistrer" onAction="#handleSaveTypeContrat" styleClass="btn-primary"/>
+                            </HBox>
+                        </VBox>
+
+                        <!-- Carte 2 : Demande de congé -->
+                        <VBox spacing="14.0" styleClass="card">
+                            <Label text="🗓️ Demande de Congé" styleClass="section-title"/>
+                            <Label text="Soumettez une demande d'absence ou de congé et suivez son état."
+                                   style="-fx-text-fill: #6B7280; -fx-font-size: 13px;"/>
+
+                            <GridPane hgap="18.0" vgap="12.0">
+                                <columnConstraints>
+                                    <ColumnConstraints percentWidth="30.0"/>
+                                    <ColumnConstraints percentWidth="30.0"/>
+                                    <ColumnConstraints percentWidth="40.0"/>
+                                </columnConstraints>
+
+                                <VBox spacing="5.0" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                                    <Label text="Date de début *" style="-fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                                    <DatePicker fx:id="dpCongeDebut" maxWidth="Infinity"/>
+                                </VBox>
+
+                                <VBox spacing="5.0" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                                    <Label text="Date de fin *" style="-fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                                    <DatePicker fx:id="dpCongeFin" maxWidth="Infinity"/>
+                                </VBox>
+
+                                <VBox spacing="5.0" GridPane.columnIndex="2" GridPane.rowIndex="0">
+                                    <Label text="Motif du congé *" style="-fx-font-weight: bold; -fx-text-fill: #374151;"/>
+                                    <TextField fx:id="txtMotifConge" promptText="Ex: Raison familiale, repos..." style="-fx-padding: 8 12;"/>
+                                </VBox>
+                            </GridPane>
+
+                            <HBox alignment="CENTER_RIGHT">
+                                <Button text="Envoyer la demande de congé" onAction="#handleEnvoyerDemandeConge" styleClass="btn-primary"/>
+                            </HBox>
+
+                            <Separator/>
+
+                            <Label text="Historique de mes demandes de congé :" style="-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #0F172A;"/>
+                            <FlowPane fx:id="flowCartesConges" hgap="16.0" vgap="16.0" prefWrapLength="900.0"/>
                         </VBox>
                     </VBox>
 

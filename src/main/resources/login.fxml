@@ -21,8 +21,8 @@
         <Region VBox.vgrow="ALWAYS"/>
 
         <VBox spacing="8.0" style="-fx-background-color: rgba(255,255,255,0.08); -fx-padding: 15; -fx-background-radius: 10;">
-            <Label text="🔒 Connexion rapide sans mot de passe" style="-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px;"/>
-            <Label text="Saisissez votre CINE et téléphone pour recevoir votre code ." wrapText="true"
+            <Label text="🔒 Connexion sécurisée" style="-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px;"/>
+            <Label text="Saisissez votre CINE, téléphone et mot de passe pour accéder à votre espace." wrapText="true"
                    style="-fx-text-fill: #D1E2DD; -fx-font-size: 12px;"/>
         </VBox>
         
@@ -31,7 +31,7 @@
                     style="-fx-background-color: transparent; -fx-text-fill: #A7F3D0; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 0;"/>
     </VBox>
 
-    <!-- PANNEAU DROIT : FORMULAIRE OTP -->
+    <!-- PANNEAU DROIT : FORMULAIRE DE CONNEXION -->
     <VBox alignment="CENTER" HBox.hgrow="ALWAYS" style="-fx-background-color: #F7F9F8;">
         <padding>
             <Insets top="30" right="50" bottom="30" left="50"/>
@@ -50,16 +50,12 @@
                 <TextField fx:id="txtTelephone" promptText="Ex: 0600000000"/>
             </VBox>
 
-            <Button text=" Recevoir le code " onAction="#handleConnexion" maxWidth="Infinity" styleClass="btn-secondary"/>
-
-            <Separator/>
-
             <VBox spacing="6.0">
-                <Label text="Code reçu :" styleClass="field-label"/>
-                <TextField fx:id="txtCodeOtp" promptText="Entrez le code à 4 chiffres"/>
+                <Label text="Mot de passe :" styleClass="field-label"/>
+                <PasswordField fx:id="txtMotDePasse" promptText="••••••••" style="-fx-padding: 11;"/>
             </VBox>
 
-            <Button text="Valider et Accéder à mon espace" onAction="#handleValidationOtp" maxWidth="Infinity" styleClass="btn-primary"/>
+            <Button text="Se connecter" onAction="#handleConnexion" maxWidth="Infinity" styleClass="btn-primary"/>
         </VBox>
     </VBox>
 
