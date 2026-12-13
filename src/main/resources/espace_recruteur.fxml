@@ -24,7 +24,7 @@
                     onAction="#afficherVueDashboard"
                     style="-fx-background-color: #1E293B; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
 
-            <Button fx:id="btnNavCandidats" text="👥  Candidats" maxWidth="Infinity" alignment="CENTER_LEFT"
+            <Button fx:id="btnNavCandidats" text="👥  Ouvriers " maxWidth="Infinity" alignment="CENTER_LEFT"
                     onAction="#afficherVueCandidats"
                     style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
 
@@ -35,10 +35,11 @@
             <Button fx:id="btnNavPlanning" text="📅  Planning &amp; Rotation" maxWidth="Infinity" alignment="CENTER_LEFT"
                     onAction="#afficherVuePlanning"
                     style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
-            <Button fx:id="btnNavRapports" text="📊  Rapports"
-        maxWidth="Infinity" alignment="CENTER_LEFT"
-        onAction="#afficherVueRapports"
-        style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
+
+            <Button fx:id="btnNavRapports" text="📊  Rapports" maxWidth="Infinity" alignment="CENTER_LEFT"
+                    onAction="#afficherVueRapports"
+                    style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
+
             <Region VBox.vgrow="ALWAYS"/>
 
             <Button text="←  Déconnexion" maxWidth="Infinity" alignment="CENTER_LEFT"
@@ -65,28 +66,40 @@
                                style="-fx-background-color: #E2E8F0; -fx-text-fill: #334155; -fx-font-weight: bold; -fx-background-radius: 19;"/>
                     </HBox>
 
-                    <!-- 4 Cartes KPI -->
+                    <!-- 4 Cartes KPI avec icônes -->
                     <HBox spacing="18.0">
                         <VBox spacing="8.0" HBox.hgrow="ALWAYS" style="-fx-background-color: white; -fx-padding: 20; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
-                            <Label text="Ouvriers Inscrits" style="-fx-text-fill: #64748B; -fx-font-size: 12px;"/>
+                            <HBox alignment="CENTER_LEFT">
+                                <Label text="Ouvriers Inscrits" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                                <Label text="👥" style="-fx-font-size: 16px; -fx-text-fill: #64748B;"/>
+                            </HBox>
                             <Label fx:id="lblKpiInscrits" text="0" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
                             <Label text="↗ Base active AgriFlex" style="-fx-text-fill: #16A34A; -fx-font-size: 11px;"/>
                         </VBox>
 
                         <VBox spacing="8.0" HBox.hgrow="ALWAYS" style="-fx-background-color: white; -fx-padding: 20; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
-                            <Label text="Disponibles Aujourd'hui" style="-fx-text-fill: #64748B; -fx-font-size: 12px;"/>
+                            <HBox alignment="CENTER_LEFT">
+                                <Label text="Disponibles Aujourd'hui" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                                <Label text="✓" style="-fx-font-size: 16px; -fx-text-fill: #64748B;"/>
+                            </HBox>
                             <Label fx:id="lblKpiDisponibles" text="0" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
                             <Label text="↗ Prêts pour affectation" style="-fx-text-fill: #16A34A; -fx-font-size: 11px;"/>
                         </VBox>
 
                         <VBox spacing="8.0" HBox.hgrow="ALWAYS" style="-fx-background-color: white; -fx-padding: 20; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
-                            <Label text="Missions enregistrées" style="-fx-text-fill: #64748B; -fx-font-size: 12px;"/>
+                            <HBox alignment="CENTER_LEFT">
+                                <Label text="Missions enregistrées" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                                <Label text="💼" style="-fx-font-size: 16px; -fx-text-fill: #64748B;"/>
+                            </HBox>
                             <Label fx:id="lblKpiMissions" text="0" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
                             <Label text="• Suivi exploitation" style="-fx-text-fill: #2563EB; -fx-font-size: 11px;"/>
                         </VBox>
 
                         <VBox spacing="8.0" HBox.hgrow="ALWAYS" style="-fx-background-color: white; -fx-padding: 20; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
-                            <Label text="Taux de Réaffectation" style="-fx-text-fill: #64748B; -fx-font-size: 12px;"/>
+                            <HBox alignment="CENTER_LEFT">
+                                <Label text="Taux de Réaffectation" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                                <Label text="↻" style="-fx-font-size: 16px; -fx-text-fill: #64748B;"/>
+                            </HBox>
                             <Label text="85%" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
                             <Label text="↗ Rotation inter-régions" style="-fx-text-fill: #16A34A; -fx-font-size: 11px;"/>
                         </VBox>
@@ -95,7 +108,10 @@
                     <!-- Section Basse : Répartition Régionale + Demandes urgentes (Cartes) -->
                     <HBox spacing="20.0" VBox.vgrow="ALWAYS">
                         <VBox spacing="14.0" prefWidth="420.0" style="-fx-background-color: white; -fx-padding: 22; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
-                            <Label text=" Répartition régionale des ouvriers" style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                            <HBox alignment="CENTER_LEFT">
+                                <Label text="⌖ Répartition régionale" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0F172A;" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                                <Label text="" style="-fx-font-size: 16px; -fx-text-fill: #64748B;"/>
+                            </HBox>
                             <VBox fx:id="boxRepartitionRegionale" spacing="12.0"/>
                         </VBox>
 
@@ -203,7 +219,7 @@
                     <HBox alignment="CENTER_LEFT">
                         <VBox spacing="4.0" HBox.hgrow="ALWAYS">
                             <Label text="Annuaire &amp; Recherche Multi-Critères des Ouvriers" style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
-                            <Label text="Filtrez les travailleurs par région, compétence, disponibilité, mobilité et période" style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
+                            <Label text="Filtrez les travailleurs par région, compétence, disponibilité, mobilité, logement, contrat et période" style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
                         </VBox>
                         <Label fx:id="lblResultatsRecherche" text="0 ouvrier(s)"
                             style="-fx-background-color: #DCFCE7; -fx-text-fill: #15803D; -fx-font-weight: bold; -fx-font-size: 12px; -fx-padding: 6 14; -fx-background-radius: 20;"/>
@@ -211,6 +227,8 @@
 
                     <!-- BARRE DE RECHERCHE MULTI-CRITÈRES -->
                     <VBox spacing="14.0" style="-fx-background-color: white; -fx-padding: 18; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
+
+                        <!-- Ligne 1 : Région, Compétence, Disponibilité -->
                         <HBox spacing="14.0">
                             <VBox spacing="5.0" HBox.hgrow="ALWAYS">
                                 <Label text="Région" style="-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #334155;"/>
@@ -226,6 +244,23 @@
                             </VBox>
                         </HBox>
 
+                        <!-- Ligne 2 : Mobilité, Logement, Type de contrat -->
+                        <HBox spacing="14.0">
+                            <VBox spacing="5.0" HBox.hgrow="ALWAYS">
+                                <Label text="Mobilité" style="-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #334155;"/>
+                                <ComboBox fx:id="cbFiltreNiveauMobilite" maxWidth="Infinity" promptText="Tous"/>
+                            </VBox>
+                            <VBox spacing="5.0" HBox.hgrow="ALWAYS">
+                                <Label text="Logement" style="-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #334155;"/>
+                                <ComboBox fx:id="cbFiltreLogement" maxWidth="Infinity" promptText="Tous"/>
+                            </VBox>
+                            <VBox spacing="5.0" HBox.hgrow="ALWAYS">
+                                <Label text="Type de contrat" style="-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #334155;"/>
+                                <ComboBox fx:id="cbFiltreContrat" maxWidth="Infinity" promptText="Tous"/>
+                            </VBox>
+                        </HBox>
+
+                        <!-- Ligne 3 : Dates + boutons -->
                         <HBox spacing="14.0" alignment="BOTTOM_LEFT">
                             <VBox spacing="5.0">
                                 <Label text="Date début" style="-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #334155;"/>
@@ -235,8 +270,6 @@
                                 <Label text="Date fin" style="-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #334155;"/>
                                 <DatePicker fx:id="dpFiltreFin" prefWidth="165.0"/>
                             </VBox>
-                            <CheckBox fx:id="chkFiltreMobilite" text="Inclure les travailleurs mobiles"
-                                      style="-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #0F172A; -fx-padding: 0 0 6 8;"/>
 
                             <Region HBox.hgrow="ALWAYS"/>
 
@@ -249,13 +282,16 @@
 
                     <TableView fx:id="tableTousCandidats" prefHeight="440.0">
                         <columns>
-                            <TableColumn fx:id="colCandId" text="ID" prefWidth="60.0"/>
-                            <TableColumn fx:id="colCandNom" text="Nom &amp; Prénom" prefWidth="160.0"/>
-                            <TableColumn fx:id="colCandTel" text="Téléphone" prefWidth="130.0"/>
-                            <TableColumn fx:id="colCandRegion" text="Région" prefWidth="140.0"/>
-                            <TableColumn fx:id="colCandComp" text="Compétences" prefWidth="210.0"/>
-                            <TableColumn fx:id="colCandDispo" text="Statut" prefWidth="110.0"/>
-                            <TableColumn fx:id="colCandMobilite" text="Mobilité" prefWidth="100.0"/>
+                            <TableColumn fx:id="colCandId" text="ID" prefWidth="50.0"/>
+                            <TableColumn fx:id="colCandNom" text="Nom &amp; Prénom" prefWidth="140.0"/>
+                            <TableColumn fx:id="colCandTel" text="Téléphone" prefWidth="110.0"/>
+                            <TableColumn fx:id="colCandRegion" text="Région" prefWidth="120.0"/>
+                            <TableColumn fx:id="colCandComp" text="Compétences" prefWidth="190.0"/>
+                            <TableColumn fx:id="colCandDispo" text="Statut" prefWidth="90.0"/>
+                            <TableColumn fx:id="colCandMobilite" text="Mobilité" prefWidth="150.0"/>
+                            <TableColumn fx:id="colCandLogement" text="Logement" prefWidth="170.0"/>
+                            <TableColumn fx:id="colCandLangues" text="Langues" prefWidth="100.0"/>
+                            <TableColumn fx:id="colCandContrat" text="Contrat souhaité" prefWidth="150.0"/>
                         </columns>
                         <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
                     </TableView>
@@ -278,20 +314,16 @@
                     </VBox>
                 </VBox>
             </ScrollPane>
-        <ScrollPane fx:id="vueRapports"
-            visible="false"
-            managed="false"
-            fitToWidth="true">
-    <VBox spacing="18.0" style="-fx-padding: 25;">
-        <Label text="Rapports dynamiques"
-               style="-fx-font-size: 24px; -fx-font-weight: bold;"/>
 
-        <Label text="Statistiques générales de la plateforme"
-               style="-fx-font-size: 14px; -fx-text-fill: #64748B;"/>
+            <!-- ================= VUE 5 : RAPPORTS ================= -->
+            <ScrollPane fx:id="vueRapports" visible="false" managed="false" fitToWidth="true">
+                <VBox spacing="18.0" style="-fx-padding: 25;">
+                    <Label text="Rapports dynamiques" style="-fx-font-size: 24px; -fx-font-weight: bold;"/>
+                    <Label text="Statistiques générales de la plateforme" style="-fx-font-size: 14px; -fx-text-fill: #64748B;"/>
+                    <VBox fx:id="vboxRapports" spacing="12.0"/>
+                </VBox>
+            </ScrollPane>
 
-        <VBox fx:id="vboxRapports" spacing="12.0"/>
-    </VBox>
-</ScrollPane>
         </StackPane>
     </center>
 </BorderPane>

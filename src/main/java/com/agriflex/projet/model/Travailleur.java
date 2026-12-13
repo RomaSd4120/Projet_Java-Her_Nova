@@ -8,9 +8,13 @@ public class Travailleur {
     private String experience;
     private String disponibilite;
     private boolean mobilite;
+    private String niveauMobilite; // Région actuelle uniquement / Déplacements régionaux / Mobile sur tout le Maroc
     private String logement;
     private String langues;
     private String typeContratSouhaite;
+
+    public String getNiveauMobilite() { return niveauMobilite; }
+    public void setNiveauMobilite(String niveauMobilite) { this.niveauMobilite = niveauMobilite; }
 
     public String getLogement() { return logement; }
     public void setLogement(String logement) { this.logement = logement; }
