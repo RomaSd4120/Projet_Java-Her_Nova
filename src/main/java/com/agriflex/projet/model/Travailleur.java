@@ -8,6 +8,18 @@ public class Travailleur {
     private String experience;
     private String disponibilite;
     private boolean mobilite;
+    private String logement;
+    private String langues;
+    private String typeContratSouhaite;
+
+    public String getLogement() { return logement; }
+    public void setLogement(String logement) { this.logement = logement; }
+
+    public String getLangues() { return langues; }
+    public void setLangues(String langues) { this.langues = langues; }
+
+    public String getTypeContratSouhaite() { return typeContratSouhaite; }
+    public void setTypeContratSouhaite(String typeContratSouhaite) { this.typeContratSouhaite = typeContratSouhaite; }
 
     public Travailleur() {}
 

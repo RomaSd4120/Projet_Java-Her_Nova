@@ -3,7 +3,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<BorderPane prefWidth="1050.0" prefHeight="650.0" stylesheets="@style.css"
+<BorderPane prefWidth="1050.0" prefHeight="680.0" stylesheets="@style.css"
             xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.agriflex.projet.controller.InscriptionController">
 
@@ -21,18 +21,18 @@
         </VBox>
     </left>
 
-    <!-- FORMULAIRE D'INSCRIPTION SIMPLIFIÉ À DROITE -->
+    <!-- FORMULAIRE D'INSCRIPTION À DROITE -->
     <center>
-        <VBox alignment="CENTER" style="-fx-padding: 40 50; -fx-background-color: #F8FAFC;">
-            <VBox spacing="22.0" maxWidth="520.0"
-                  style="-fx-background-color: white; -fx-padding: 40; -fx-background-radius: 16; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.06), 16, 0, 0, 4);">
+        <VBox alignment="CENTER" style="-fx-padding: 35 50; -fx-background-color: #F8FAFC;">
+            <VBox spacing="20.0" maxWidth="540.0"
+                  style="-fx-background-color: white; -fx-padding: 36; -fx-background-radius: 16; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.06), 16, 0, 0, 4);">
 
                 <VBox spacing="5.0">
                     <Label text="Créer un compte candidat" style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #111827;"/>
-                    <Label text="Renseignez vos informations de base pour accéder à votre espace" style="-fx-text-fill: #6B7280; -fx-font-size: 13px;"/>
+                    <Label text="Renseignez vos informations de base et choisissez votre mot de passe" style="-fx-text-fill: #6B7280; -fx-font-size: 13px;"/>
                 </VBox>
 
-                <GridPane hgap="15.0" vgap="16.0">
+                <GridPane hgap="15.0" vgap="14.0">
                     <columnConstraints>
                         <ColumnConstraints percentWidth="50.0"/>
                         <ColumnConstraints percentWidth="50.0"/>
@@ -56,6 +56,16 @@
                     <VBox spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
                         <Label text="Téléphone *" styleClass="field-label"/>
                         <TextField fx:id="txtTelephone" promptText="Ex: 0612345678" style="-fx-padding: 11;"/>
+                    </VBox>
+
+                    <VBox spacing="6.0" GridPane.columnIndex="0" GridPane.rowIndex="2">
+                        <Label text="Mot de passe *" styleClass="field-label"/>
+                        <PasswordField fx:id="txtMotDePasse" promptText="••••••••" style="-fx-padding: 11;"/>
+                    </VBox>
+
+                    <VBox spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                        <Label text="Confirmer mot de passe *" styleClass="field-label"/>
+                        <PasswordField fx:id="txtConfirmerMotDePasse" promptText="••••••••" style="-fx-padding: 11;"/>
                     </VBox>
                 </GridPane>
 

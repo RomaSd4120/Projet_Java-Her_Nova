@@ -108,4 +108,16 @@ public class AuthService {
         }
         return utilisateurDAO.findByCinAndPhone(cin.trim(), telephone.trim());
     }
+    public Utilisateur authentifierComplet(String cin, String telephone, String motDePasse) {
+        if (cin == null || cin.trim().isEmpty()
+                || telephone == null || telephone.trim().isEmpty()
+                || motDePasse == null || motDePasse.isEmpty()) {
+            return null;
+        }
+        Utilisateur user = utilisateurDAO.findByCinAndPhone(cin.trim().toUpperCase(), telephone.trim());
+        if (user != null && motDePasse.equals(user.getMotDePasseHashe())) {
+            return user;
+        }
+        return null;
+    }
 }

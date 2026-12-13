@@ -51,18 +51,18 @@
                             <Label text="🌿" style="-fx-background-color: #E6F6F0; -fx-padding: 10 14; -fx-background-radius: 10; -fx-font-size: 22px;"/>
                             <HBox alignment="CENTER" spacing="25.0">
                                 <VBox alignment="CENTER" spacing="3.0">
-                                    <Label text="1 200+" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
-                                    <Label text="Profils" style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
+                                    <Label text="142+" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
+                                    <Label text="Offres d'emploi" style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
                                 </VBox>
                                 <Separator orientation="VERTICAL" prefHeight="35.0"/>
                                 <VBox alignment="CENTER" spacing="3.0">
-                                    <Label text="300+" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
-                                    <Label text="Exploitations" style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
+                                    <Label text="56+" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
+                                    <Label text="Entreprises" style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
                                 </VBox>
                                 <Separator orientation="VERTICAL" prefHeight="35.0"/>
                                 <VBox alignment="CENTER" spacing="3.0">
-                                    <Label text="24/7" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
-                                    <Label text="Support" style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
+                                    <Label text="231+" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1E293B;"/>
+                                    <Label text="Recrutés" style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
                                 </VBox>
                             </HBox>
                         </VBox>
