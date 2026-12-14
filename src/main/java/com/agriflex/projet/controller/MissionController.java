@@ -48,6 +48,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.input.MouseButton;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -73,6 +74,9 @@ public class MissionController {
     // Formulaire Demande & Matching (Cartes Profils Compatibles)
     @FXML private TextField txtPosteMission, txtEffectifMission, txtDescriptionMission;
     @FXML private ComboBox<String> cbCompetenceMission, cbRegionMission;
+    // Zone des compétences choisies (plusieurs possibles) pour la mission
+    @FXML private FlowPane flowCompetencesMission;
+    private final List<String> competencesMissionChoisies = new ArrayList<>();
     @FXML private DatePicker dpDateDebut, dpDateFin;
     @FXML private Label lblSousTitreMatching, lblBadgeCompatibles;
     @FXML private VBox vboxProfilsCompatibles;
@@ -146,9 +150,15 @@ public class MissionController {
         String poste = txtPosteMission.getText().trim();
 
         // ComboBox éditable : on lit le texte tapé dans l'éditeur (nouvelle compétence possible)
-        String competence = (cbCompetenceMission.isEditable() && cbCompetenceMission.getEditor() != null)
+        // Compétences choisies (chips) + éventuel texte tapé non encore validé
+        List<String> competencesChoisies = new ArrayList<>(competencesMissionChoisies);
+        String saisie = (cbCompetenceMission.isEditable() && cbCompetenceMission.getEditor() != null)
                 ? cbCompetenceMission.getEditor().getText().trim()
-                : cbCompetenceMission.getValue();
+                : (cbCompetenceMission.getValue() != null ? cbCompetenceMission.getValue() : "");
+        if (!saisie.isEmpty() && !contientCompetence(competencesChoisies, saisie)) {
+            competencesChoisies.add(saisie);
+        }
+        String competence = String.join(", ", competencesChoisies);
 
         String region = cbRegionMission.getValue();
         String effectifStr = txtEffectifMission.getText().trim();
@@ -176,11 +186,13 @@ public class MissionController {
             return;
         }
 
-        // Enregistre la compétence si elle est nouvelle (avant d'ouvrir la connexion principale)
-        enregistrerCompetenceSiNouvelle(competence);
+        // Enregistre les compétences nouvelles (avant d'ouvrir la connexion principale)
+        for (String c : competencesChoisies) {
+            enregistrerCompetenceSiNouvelle(c);
+        }
         chargerCompetencesDepuisDB();
         if (cbCompetenceMission.getEditor() != null) {
-            cbCompetenceMission.getEditor().setText(competence);
+            cbCompetenceMission.getEditor().clear();
         }
 
         try (Connection conn = Singleton.getConnection()) {
@@ -238,38 +250,31 @@ public class MissionController {
             if (depuisService != null) resultats.addAll(depuisService);
         } catch (Exception ignored) {}
 
-        // Fallback SQL souple si MatchingService renvoie vide
+        List<String> requises = MatchingService.decouperCompetences(demande.getCompetenceRequise());
+
+        // Fallback souple si MatchingService renvoie vide : même région OU au moins une compétence commune
         if (resultats.isEmpty()) {
-            String sql = "SELECT t.* FROM travailleur t " +
-                         "LEFT JOIN region r ON t.id_region = r.id_region " +
-                         "WHERE (t.disponibilite = 1 OR LOWER(CAST(t.disponibilite AS CHAR)) = 'disponible') " +
-                         "AND (r.nom_region = ? OR t.competences LIKE ? " +
-                         "OR EXISTS (SELECT 1 FROM competence c WHERE c.id_travailleur = t.id_candidat AND c.nom_competence LIKE ?))";
-            try (Connection conn = Singleton.getConnection();
-                 PreparedStatement ps = conn.prepareStatement(sql)) {
-                ps.setString(1, demande.getLieu());
-                ps.setString(2, "%" + demande.getCompetenceRequise() + "%");
-                ps.setString(3, "%" + demande.getCompetenceRequise() + "%");
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        Travailleur t = new Travailleur();
-                        t.setIdCandidat(rs.getInt("id_candidat"));
-                        t.setIdUtilisateur(rs.getInt("id_utilisateur"));
-                        t.setIdRegion(rs.getObject("id_region") != null ? rs.getInt("id_region") : null);
-                        t.setCompetences(rs.getString("competences"));
-                        t.setExperience(rs.getString("experience"));
-                        resultats.add(t);
-                    }
+            if (mapNomsRegions.isEmpty()) {
+                for (com.agriflex.projet.model.Region r : regionDAO.findAll()) {
+                    mapNomsRegions.put(r.getIdRegion(), r.getNomRegion());
                 }
-            } catch (Exception e) {
-                e.printStackTrace();
+            }
+            for (Travailleur t : matchingService.rechercherTravailleurs(null)) {
+                String d = t.getDisponibilite() != null ? t.getDisponibilite().trim() : "";
+                boolean dispo = "1".equals(d) || "DISPONIBLE".equalsIgnoreCase(d) || "TRUE".equalsIgnoreCase(d);
+                boolean memeRegion = t.getIdRegion() != null && demande.getLieu() != null
+                        && demande.getLieu().equalsIgnoreCase(mapNomsRegions.get(t.getIdRegion()));
+                boolean competent = !matchingService.competencesCommunes(t, requises).isEmpty();
+                if (dispo && (memeRegion || competent)) {
+                    resultats.add(t);
+                }
             }
         }
 
-        afficherCartesMatching(resultats);
+        afficherCartesMatching(resultats, requises);
     }
 
-    private void afficherCartesMatching(List<Travailleur> profils) {
+    private void afficherCartesMatching(List<Travailleur> profils, List<String> requises) {
         if (vboxProfilsCompatibles == null) return;
         vboxProfilsCompatibles.getChildren().clear();
         travailleursSelectionnes.clear();
@@ -282,16 +287,24 @@ public class MissionController {
             return;
         }
 
-        int score = 95;
-        for (Travailleur t : profils) {
+        // Classement : ceux qui ont le plus de compétences requises en premier
+        List<Travailleur> tries = new ArrayList<>(profils);
+        tries.sort((a, b) -> Integer.compare(
+                matchingService.competencesCommunes(b, requises).size(),
+                matchingService.competencesCommunes(a, requises).size()));
+
+        for (Travailleur t : tries) {
+            List<String> communes = matchingService.competencesCommunes(t, requises);
+            int total = Math.max(1, requises.size());
+            int pourcentage = (int) Math.round(100.0 * communes.size() / total);
+
             travailleursSelectionnes.add(t);
-            vboxProfilsCompatibles.getChildren().add(creerCarteProfilCompatible(t, score));
-            score = Math.max(75, score - 4);
+            vboxProfilsCompatibles.getChildren().add(creerCarteProfilCompatible(t, pourcentage, communes, requises));
         }
         mettreAJourBadgeSelection();
     }
 
-    private HBox creerCarteProfilCompatible(Travailleur t, int pourcentageMatch) {
+    private HBox creerCarteProfilCompatible(Travailleur t, int pourcentageMatch, List<String> communes, List<String> requises) {
         HBox carte = new HBox(14);
         carte.setAlignment(Pos.CENTER_LEFT);
         carte.setStyle("-fx-background-color: #F8FAFC; -fx-background-radius: 10; " +
@@ -314,18 +327,35 @@ public class MissionController {
         Label lblNom = new Label(nomAffiche);
         lblNom.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #0F172A;");
 
-        String region = (t.getIdRegion() != null) ? "Région #" + t.getIdRegion() : "Souss-Massa";
-        String exp = (t.getExperience() != null && !t.getExperience().isBlank())
-                ? t.getExperience() : "Disponibilité immédiate confirmée";
-        Label lblDetails = new Label("Disponible  •  " + region + "  •  " + exp);
+        String region = (t.getIdRegion() != null)
+                ? mapNomsRegions.getOrDefault(t.getIdRegion(), "Région #" + t.getIdRegion())
+                : "Souss-Massa";
+        Label lblDetails = new Label("Disponible  •  " + region + "  •  " + communes.size() + "/" + Math.max(1, requises.size()) + " compétence(s)");
         lblDetails.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B;");
         infos.getChildren().addAll(lblNom, lblDetails);
+
+        if (!requises.isEmpty()) {
+            StringBuilder sb = new StringBuilder();
+            if (!communes.isEmpty()) sb.append("✔ ").append(String.join(", ", communes));
+            List<String> manquantes = new ArrayList<>(requises);
+            manquantes.removeAll(communes);
+            if (!manquantes.isEmpty()) {
+                if (sb.length() > 0) sb.append("     ");
+                sb.append("✖ ").append(String.join(", ", manquantes));
+            }
+            Label lblComp = new Label(sb.toString());
+            lblComp.setWrapText(true);
+            lblComp.setStyle("-fx-font-size: 12px; -fx-text-fill: #334155;");
+            infos.getChildren().add(lblComp);
+        }
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Label badgeMatch = new Label(pourcentageMatch + "% Match");
-        badgeMatch.setStyle("-fx-background-color: #DCFCE7; -fx-text-fill: #15803D; " +
+        boolean complet = pourcentageMatch >= 100;
+        badgeMatch.setStyle("-fx-background-color: " + (complet ? "#DCFCE7" : "#FEF3C7") + "; " +
+                            "-fx-text-fill: " + (complet ? "#15803D" : "#B45309") + "; " +
                             "-fx-font-size: 12px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-padding: 5 12;");
 
         carte.getChildren().addAll(cb, infos, spacer, badgeMatch);
@@ -425,12 +455,95 @@ public class MissionController {
         if (cbCompetenceMission != null) {
             chargerCompetencesDepuisDB();
             cbCompetenceMission.setEditable(true); // le recruteur peut taper une nouvelle compétence
+
+            // Choisir une compétence dans la liste (ou taper + Entrée) l'ajoute à la mission, on peut en choisir plusieurs
+            if (flowCompetencesMission != null) {
+                cbCompetenceMission.valueProperty().addListener((obs, ancien, nouveau) -> {
+                    if (nouveau != null && !nouveau.isBlank()) {
+                        ajouterCompetenceMission(nouveau.trim());
+                        javafx.application.Platform.runLater(() -> {
+                            cbCompetenceMission.setValue(null);
+                            if (cbCompetenceMission.getEditor() != null) cbCompetenceMission.getEditor().clear();
+                        });
+                    }
+                });
+            }
         }
         if (cbRegionMission != null) {
-            cbRegionMission.setItems(FXCollections.observableArrayList(
-                    "Berkane", "Larache", "Chefchaouen", "L'Oriental",
-                    "Settat", "Kénitra", "Souss-Massa", "Marrakech-Safi"
-            ));
+            // Les 12 régions du Maroc 
+            String[] regionsMaroc = {
+                    "Tanger-Tétouan-Al Hoceïma",
+                    "L'Oriental",
+                    "Fès-Meknès",
+                    "Rabat-Salé-Kénitra",
+                    "Béni Mellal-Khénifra",
+                    "Casablanca-Settat",
+                    "Marrakech-Safi",
+                    "Drâa-Tafilalet",
+                    "Souss-Massa",
+                    "Guelmim-Oued Noun",
+                    "Laâyoune-Sakia El Hamra",
+                    "Dakhla-Oued Ed-Dahab"
+            };
+            java.util.Set<String> deja = new java.util.HashSet<>();
+            ObservableList<String> regions = FXCollections.observableArrayList();
+            for (String r : regionsMaroc) {
+                if (deja.add(cleCompetence(r))) regions.add(r);
+            }
+            try {
+                for (com.agriflex.projet.model.Region r : regionDAO.findAll()) {
+                    String nom = r.getNomRegion();
+                    if (nom != null && !nom.isBlank() && deja.add(cleCompetence(nom))) {
+                        regions.add(nom.trim());
+                    }
+                }
+            } catch (Exception ignored) {}
+            cbRegionMission.setItems(regions);
+        }
+    }
+
+    // =========================================================================
+    // COMPÉTENCES MULTIPLES D'UNE MISSION (chips)
+    // =========================================================================
+    private boolean contientCompetence(List<String> liste, String nom) {
+        String cible = nom.trim().toLowerCase();
+        for (String c : liste) {
+            if (c.trim().toLowerCase().equals(cible)) return true;
+        }
+        return false;
+    }
+
+    private void ajouterCompetenceMission(String nom) {
+        if (!contientCompetence(competencesMissionChoisies, nom)) {
+            competencesMissionChoisies.add(nom);
+        }
+        rafraichirChipsCompetencesMission();
+    }
+
+    private void rafraichirChipsCompetencesMission() {
+        if (flowCompetencesMission == null) return;
+        flowCompetencesMission.getChildren().clear();
+
+        for (String c : new ArrayList<>(competencesMissionChoisies)) {
+            HBox chip = new HBox(8);
+            chip.setAlignment(Pos.CENTER_LEFT);
+            chip.setStyle("-fx-background-color: #ECFDF5; -fx-border-color: #A7F3D0; " +
+                          "-fx-border-radius: 20; -fx-background-radius: 20; -fx-padding: 5 12;");
+
+            Label lbl = new Label("✔  " + c);
+            lbl.setStyle("-fx-text-fill: #065F46; -fx-font-weight: bold; -fx-font-size: 12px;");
+
+            Button btnX = new Button("✕");
+            btnX.setStyle("-fx-background-color: #D1FAE5; -fx-text-fill: #047857; -fx-font-size: 10px; " +
+                          "-fx-font-weight: bold; -fx-background-radius: 50; -fx-min-width: 20; -fx-min-height: 20; " +
+                          "-fx-max-width: 20; -fx-max-height: 20; -fx-padding: 0; -fx-cursor: hand;");
+            btnX.setOnAction(e -> {
+                competencesMissionChoisies.remove(c);
+                rafraichirChipsCompetencesMission();
+            });
+
+            chip.getChildren().addAll(lbl, btnX);
+            flowCompetencesMission.getChildren().add(chip);
         }
     }
 
