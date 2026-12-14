@@ -208,6 +208,7 @@ public class CandidatController {
 
         initialiserOndesSonores();
         configurerMenusContextuels();
+        configurerPageNotificationsPleineHauteur();
         handleAfficherMissions();
     }
 
@@ -293,8 +294,10 @@ public class CandidatController {
         setVisibleManaged(paneInfos, false);
         setVisibleManaged(paneMissions, false);
         setVisibleManaged(paneProfil, false);
+        setVisibleManaged(paneNotifications, false);
 
         if (btnNavContrats != null) btnNavContrats.getStyleClass().setAll("nav-btn-active");
+        if (btnNavNotifications != null) btnNavNotifications.getStyleClass().setAll("nav-btn");
         if (btnNavInfos != null) btnNavInfos.getStyleClass().setAll("nav-btn");
         btnNavMissions.getStyleClass().setAll("nav-btn");
         btnNavProfil.getStyleClass().setAll("nav-btn");
@@ -1235,6 +1238,7 @@ private void annulerDemandeConge(int idConge) {
     @FXML
     public void handleAfficherNotifications() {
         setVisibleManaged(paneNotifications, true);
+        adapterHauteurNotifications();
         setVisibleManaged(paneInfos, false);
         setVisibleManaged(paneMissions, false);
         setVisibleManaged(paneProfil, false);
@@ -1250,6 +1254,42 @@ private void annulerDemandeConge(int idConge) {
             lblSousTitreHeader.setText("Consultez vos notifications, confirmations de congés et alertes");
         }
         chargerNotifications();
+    }
+
+    // ==================== PAGE NOTIFICATIONS : pleine hauteur + défilement ====================
+
+    private boolean hauteurNotificationsLiee = false;
+
+    /** Met la liste des notifications dans un ScrollPane interne : elle défile quand elle est pleine. */
+    private void configurerPageNotificationsPleineHauteur() {
+        if (flowCartesNotifications == null) return;
+        Node parent = flowCartesNotifications.getParent();
+        if (parent instanceof VBox carte) {
+            int index = carte.getChildren().indexOf(flowCartesNotifications);
+            carte.getChildren().remove(flowCartesNotifications);
+
+            ScrollPane defilement = new ScrollPane(flowCartesNotifications);
+            defilement.setFitToWidth(true);
+            defilement.setPrefViewportHeight(260);
+            defilement.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;");
+            VBox.setVgrow(defilement, Priority.ALWAYS);
+
+            carte.getChildren().add(index, defilement);
+            VBox.setVgrow(carte, Priority.ALWAYS);
+        }
+    }
+
+    /** La page Notifications occupe toute la hauteur visible (la carte s'étire jusqu'en bas). */
+    private void adapterHauteurNotifications() {
+        if (hauteurNotificationsLiee || paneNotifications == null) return;
+        Node n = paneNotifications.getParent();
+        while (n != null && !(n instanceof ScrollPane)) {
+            n = n.getParent();
+        }
+        if (n instanceof ScrollPane exterieur) {
+            paneNotifications.minHeightProperty().bind(exterieur.heightProperty().subtract(60));
+            hauteurNotificationsLiee = true;
+        }
     }
 
     @FXML
