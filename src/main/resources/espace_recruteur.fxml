@@ -24,7 +24,7 @@
                     onAction="#afficherVueDashboard"
                     style="-fx-background-color: #1E293B; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
 
-            <Button fx:id="btnNavCandidats" text="👥  Ouvriers " maxWidth="Infinity" alignment="CENTER_LEFT"
+            <Button fx:id="btnNavCandidats" text="👥  Candidats" maxWidth="Infinity" alignment="CENTER_LEFT"
                     onAction="#afficherVueCandidats"
                     style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
 
@@ -150,8 +150,9 @@
                             <Label text="Poste / Type de tâche *" style="-fx-font-weight: bold; -fx-font-size: 12px;"/>
                             <TextField fx:id="txtPosteMission" promptText="Ex: Récolte de Tomates"/>
 
-                            <Label text="Compétence requise *" style="-fx-font-weight: bold; -fx-font-size: 12px;"/>
-                            <ComboBox fx:id="cbCompetenceMission" maxWidth="Infinity" promptText="Sélectionner une compétence"/>
+                            <Label text="Compétence(s) requise(s) *" style="-fx-font-weight: bold; -fx-font-size: 12px;"/>
+                            <ComboBox fx:id="cbCompetenceMission" maxWidth="Infinity" promptText="Choisir une compétence (répétez pour en ajouter)"/>
+                            <FlowPane fx:id="flowCompetencesMission" hgap="8.0" vgap="8.0"/>
 
                             <HBox spacing="12.0">
                                 <VBox spacing="6.0" HBox.hgrow="ALWAYS">
@@ -202,9 +203,9 @@
                             </ScrollPane>
 
                             <HBox alignment="CENTER_RIGHT" spacing="12.0">
-                                <Label text="Les candidats sélectionnés recevront l'alerte par SMS et WhatsApp." HBox.hgrow="ALWAYS" maxWidth="Infinity"
+                                <Label text="Les candidats sélectionnés recevront l'alerte dans le tableau de missions ." HBox.hgrow="ALWAYS" maxWidth="Infinity"
                                        style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
-                                <Button text="Valider &amp; Lancer l'Alerte SMS / WhatsApp"
+                                <Button text="Valider &amp; Lancer la mission"
                                         onAction="#handleProposerMissionSelection"
                                         style="-fx-background-color: #15803D; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 12 20; -fx-background-radius: 8; -fx-cursor: hand;"/>
                             </HBox>
