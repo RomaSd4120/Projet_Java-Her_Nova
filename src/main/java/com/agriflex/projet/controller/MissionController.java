@@ -61,13 +61,20 @@ public class MissionController {
 
     // Navigation & Vues
     @FXML private Button btnNavDashboard, btnNavCandidats, btnNavDemandes, btnNavPlanning, btnNavRapports;
+    @FXML private Button btnNavSuivi;
 
     @FXML private ScrollPane vueDashboard, vueDemandes, vueCandidats, vuePlanning, vueRapports;
+
+    // Page "Congés & Réponses" du recruteur
+    @FXML private ScrollPane vueSuivi;
+    @FXML private VBox vboxConges, vboxReponsesMissions;
+    @FXML private Label lblNbConges, lblNbReponses;
 
     @FXML private VBox vboxRapports;
 
     // KPI & Dashboard (Cartes Demandes Urgentes)
     @FXML private Label lblBadgeRecruteur, lblKpiInscrits, lblKpiDisponibles, lblKpiMissions;
+    @FXML private Label lblKpiReaffectation, lblKpiReaffectationDetail;
     @FXML private VBox boxRepartitionRegionale, boxAlertesRotation;
     @FXML private VBox vboxDemandesUrgentes;
 
@@ -110,6 +117,7 @@ public class MissionController {
         chargerDonneesDashboard();
         chargerTousLesCandidats();
         chargerRapports();
+        chargerSuiviRecruteur();
     }
 
     public void initData(Utilisateur user) {
@@ -470,7 +478,7 @@ public class MissionController {
             }
         }
         if (cbRegionMission != null) {
-            // Les 12 régions du Maroc 
+            // Les 12 régions du Maroc + les régions déjà présentes dans la base (sans doublons)
             String[] regionsMaroc = {
                     "Tanger-Tétouan-Al Hoceïma",
                     "L'Oriental",
@@ -604,6 +612,7 @@ public class MissionController {
     }
 
     private void chargerDonneesDashboard() {
+        terminerMissionsExpirees(); // missions dont la date de fin est passée => TERMINEE
         List<DemandePersonnel> missions = new ArrayList<>();
 
         try (Connection conn = Singleton.getConnection()) {
@@ -613,7 +622,16 @@ public class MissionController {
                     ResultSet rs1 = st.executeQuery("SELECT COUNT(*) FROM travailleur");
                     if (rs1.next() && lblKpiInscrits != null) lblKpiInscrits.setText(String.valueOf(rs1.getInt(1)));
 
-                    ResultSet rs2 = st.executeQuery("SELECT COUNT(*) FROM travailleur WHERE UPPER(TRIM(disponibilite)) = 'DISPONIBLE'");
+                    ResultSet rs2 = st.executeQuery("SELECT COUNT(*) FROM travailleur t " +
+                            "WHERE UPPER(TRIM(t.disponibilite)) IN ('DISPONIBLE', '1', 'TRUE') " +
+                            "AND NOT EXISTS (" +
+                            "  SELECT 1 FROM affectation a " +
+                            "  JOIN demande_personnel dp ON dp.id_mission = a.id_mission " +
+                            "  WHERE a.id_candidat = t.id_candidat " +
+                            "  AND LOWER(TRIM(a.statut)) IN ('acceptée', 'acceptee', 'confirmée', 'confirmee', 'en_cours', 'en cours') " +
+                            "  AND dp.date_fin >= CURDATE() " +
+                            "  AND COALESCE(UPPER(TRIM(dp.statut)), '') NOT IN ('ANNULEE', 'TERMINEE')" +
+                            ")");
                     if (rs2.next() && lblKpiDisponibles != null) lblKpiDisponibles.setText(String.valueOf(rs2.getInt(1)));
 
                     try {
@@ -670,6 +688,7 @@ public class MissionController {
             e.printStackTrace();
         }
 
+        chargerTauxReaffectation();
         chargerDemandesUrgentesDashboard();
     }
 
@@ -726,8 +745,60 @@ public class MissionController {
     }
 
     /**
-     * Charge les quatre demandes actives les plus récentes.
-     * Les noms des colonnes correspondent exactement à agriflex_db.
+     * Taux de réaffectation = ouvriers ayant accepté au moins 2 missions différentes
+     *                         / ouvriers ayant accepté au moins 1 mission.
+     */
+    private void chargerTauxReaffectation() {
+        if (lblKpiReaffectation == null) return;
+
+        String sql = "SELECT COUNT(*) AS total, " +
+                     "COALESCE(SUM(CASE WHEN nb >= 2 THEN 1 ELSE 0 END), 0) AS reaffectes " +
+                     "FROM (SELECT id_candidat, COUNT(DISTINCT id_mission) AS nb " +
+                     "      FROM affectation " +
+                     "      WHERE LOWER(TRIM(statut)) IN ('acceptée', 'acceptee', 'confirmée', 'confirmee', 'en_cours', 'en cours') " +
+                     "      GROUP BY id_candidat) t";
+
+        int total = 0;
+        int reaffectes = 0;
+        try (Connection conn = Singleton.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                total = rs.getInt("total");
+                reaffectes = rs.getInt("reaffectes");
+            }
+        } catch (Exception e) {
+            System.err.println("Erreur taux de réaffectation : " + e.getMessage());
+        }
+
+        int taux = (total == 0) ? 0 : (int) Math.round(100.0 * reaffectes / total);
+        lblKpiReaffectation.setText(taux + "%");
+        if (lblKpiReaffectationDetail != null) {
+            lblKpiReaffectationDetail.setText(total == 0
+                    ? "• Aucune affectation acceptée"
+                    : "↗ " + reaffectes + " sur " + total + " ouvriers réaffectés");
+        }
+    }
+
+    /** Une mission qui commence dans ce nombre de jours (ou moins) est marquée "Urgent". */
+    private static final int JOURS_URGENCE = 7;
+
+    /** Passe automatiquement en TERMINEE toute mission dont la date de fin est dépassée. */
+    private void terminerMissionsExpirees() {
+        String sql = "UPDATE demande_personnel SET statut = 'TERMINEE' " +
+                     "WHERE date_fin < CURDATE() " +
+                     "AND COALESCE(UPPER(TRIM(statut)), '') NOT IN ('TERMINEE', 'ANNULEE')";
+        try (Connection conn = Singleton.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.executeUpdate();
+        } catch (Exception e) {
+            System.err.println("Erreur clôture automatique des missions : " + e.getMessage());
+        }
+    }
+
+    /**
+     * Charge les missions du dashboard : les urgentes (début dans moins de JOURS_URGENCE jours)
+     * d'abord, puis les autres missions actives, puis les missions terminées / annulées.
      */
     private void chargerDemandesUrgentesDashboard() {
         if (vboxDemandesUrgentes == null) return;
@@ -737,8 +808,11 @@ public class MissionController {
                      "nombre_travailleurs, lieu, date_debut, date_fin, " +
                      "competence_requise, statut " +
                      "FROM demande_personnel " +
-                     "WHERE LOWER(TRIM(statut)) IN ('en cours', 'ouverte', 'urgent', 'urgente') " +
-                     "ORDER BY id_mission DESC LIMIT 4";
+                     "ORDER BY CASE " +
+                     "  WHEN COALESCE(UPPER(TRIM(statut)), '') IN ('TERMINEE', 'ANNULEE') THEN 2 " +
+                     "  WHEN date_debut BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL " + JOURS_URGENCE + " DAY) THEN 0 " +
+                     "  ELSE 1 END, date_debut ASC, id_mission DESC " +
+                     "LIMIT 8";
 
         Connection conn = Singleton.getConnection();
         if (conn == null) return;
@@ -775,35 +849,56 @@ public class MissionController {
         }
 
         if (!auMoinsUne) {
-            Label vide = new Label("Aucune demande urgente disponible.");
+            Label vide = new Label("Aucune mission enregistrée pour le moment.");
             vide.setStyle("-fx-text-fill: #64748B; -fx-font-size: 13px;");
             vboxDemandesUrgentes.getChildren().add(vide);
         }
     }
 
-    /** Crée une carte moderne avec badge et conserve les actions sur la mission. */
+    /** Carte d'une mission : badge (Urgent / En cours / Terminée / Annulée), suppression et actions. */
     private VBox creerCarteDemandeUrgenteDashboard(DemandePersonnel demande) {
-        String statut = demande.getStatut() != null ? demande.getStatut().trim() : "OUVERTE";
-        boolean estUrgent = statut.toLowerCase().contains("urgent");
-        String badgeText = estUrgent ? "Urgent" : "En cours";
-        String badgeBg = estUrgent ? "#FEE2E2" : "#FEF3C7";
-        String badgeFg = estUrgent ? "#DC2626" : "#D97706";
+        String statut = demande.getStatut() != null ? demande.getStatut().trim().toUpperCase() : "OUVERTE";
+        boolean terminee = statut.contains("TERMIN");
+        boolean annulee = statut.contains("ANNUL");
+        boolean fermee = terminee || annulee;
+
+        LocalDate aujourdhui = LocalDate.now();
+        LocalDate debut = demande.getDateDebut();
+        long joursAvantDebut = (debut != null)
+                ? java.time.temporal.ChronoUnit.DAYS.between(aujourdhui, debut) : 999;
+        boolean urgent = !fermee && (statut.contains("URGENT")
+                || (joursAvantDebut >= 0 && joursAvantDebut <= JOURS_URGENCE));
+
+        String badgeText, badgeBg, badgeFg, fondCarte, bordureCarte;
+        if (terminee) {
+            badgeText = "Terminée"; badgeBg = "#E2E8F0"; badgeFg = "#475569";
+            fondCarte = "#F1F5F9"; bordureCarte = "#E2E8F0";
+        } else if (annulee) {
+            badgeText = "Annulée"; badgeBg = "#E2E8F0"; badgeFg = "#64748B";
+            fondCarte = "#F1F5F9"; bordureCarte = "#E2E8F0";
+        } else if (urgent) {
+            badgeText = "Urgent"; badgeBg = "#FEE2E2"; badgeFg = "#DC2626";
+            fondCarte = "#FEF2F2"; bordureCarte = "#FECACA";
+        } else {
+            badgeText = "En cours"; badgeBg = "#FEF3C7"; badgeFg = "#D97706";
+            fondCarte = "#F8FAFC"; bordureCarte = "#E2E8F0";
+        }
 
         VBox carte = new VBox(6);
         carte.setStyle(
-                "-fx-background-color: #F8FAFC; " +
-                "-fx-border-color: #E2E8F0; " +
+                "-fx-background-color: " + fondCarte + "; " +
+                "-fx-border-color: " + bordureCarte + "; " +
                 "-fx-border-radius: 10; " +
                 "-fx-background-radius: 10; " +
                 "-fx-padding: 14 16; " +
-                "-fx-cursor: hand;"
+                "-fx-cursor: " + (fermee ? "default" : "hand") + ";"
         );
 
         HBox top = new HBox(10);
         top.setAlignment(Pos.CENTER_LEFT);
 
         Label lblPoste = new Label(demande.getPoste() != null ? demande.getPoste() : "Mission agricole");
-        lblPoste.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #0F172A;");
+        lblPoste.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + (fermee ? "#64748B" : "#0F172A") + ";");
         lblPoste.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(lblPoste, Priority.ALWAYS);
 
@@ -814,53 +909,130 @@ public class MissionController {
                 "-fx-font-size: 11px; -fx-font-weight: bold; " +
                 "-fx-background-radius: 6; -fx-padding: 3 10;"
         );
-        top.getChildren().addAll(lblPoste, badge);
+
+        Button btnSupprimer = new Button("🗑");
+        btnSupprimer.setTooltip(new javafx.scene.control.Tooltip("Supprimer cette mission"));
+        btnSupprimer.setStyle(
+                "-fx-background-color: #FEE2E2; -fx-text-fill: #DC2626; -fx-font-size: 12px; " +
+                "-fx-background-radius: 6; -fx-padding: 3 8; -fx-cursor: hand;"
+        );
+        btnSupprimer.setOnAction(e -> supprimerMission(demande));
+        btnSupprimer.setOnMouseClicked(e -> e.consume()); // ne déclenche pas le clic sur la carte
+
+        top.getChildren().addAll(lblPoste, badge, btnSupprimer);
 
         String lieu = demande.getLieu() != null && !demande.getLieu().isBlank()
                 ? demande.getLieu() : "Maroc";
-        Label lblDetails = new Label(lieu + " • " + demande.getNombreTravailleurs() + " ouvriers requis");
+        Label lblDetails = new Label(lieu + " • " + demande.getNombreTravailleurs() + " ouvriers requis"
+                + " • Du " + demande.getDateDebut() + " au " + demande.getDateFin());
         lblDetails.setStyle("-fx-font-size: 12.5px; -fx-text-fill: #64748B;");
 
         carte.getChildren().addAll(top, lblDetails);
 
-        carte.setOnMouseClicked(e -> {
-            if (e.getButton() == MouseButton.PRIMARY) {
-                afficherVueDemandes();
-                afficherTravailleursCompatibles(demande);
-            }
-        });
+        if (urgent && joursAvantDebut >= 0 && joursAvantDebut <= JOURS_URGENCE) {
+            String quand = (joursAvantDebut == 0) ? "aujourd'hui"
+                         : (joursAvantDebut == 1) ? "demain"
+                         : "dans " + joursAvantDebut + " jours";
+            Label lblUrgence = new Label("⏰ Commence " + quand);
+            lblUrgence.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #DC2626;");
+            carte.getChildren().add(lblUrgence);
+        }
+
+        if (!fermee) {
+            carte.setOnMouseClicked(e -> {
+                if (e.getButton() == MouseButton.PRIMARY) {
+                    afficherVueDemandes();
+                    afficherTravailleursCompatibles(demande);
+                }
+            });
+        }
 
         ContextMenu menu = new ContextMenu();
-        MenuItem itemMatcher = new MenuItem("🔍 Lancer le Matching pour cette demande");
-        itemMatcher.setOnAction(e -> {
-            afficherVueDemandes();
-            afficherTravailleursCompatibles(demande);
-        });
-        MenuItem itemReporter = new MenuItem("📅 Reporter la mission (+3 jours)");
-        itemReporter.setOnAction(e -> {
-            if (confirmerAction("Reporter la mission",
-                    "Reporter la mission '" + demande.getPoste() + "' de 3 jours et notifier les ouvriers ?")) {
-                reporterMission(demande, 3);
-            }
-        });
-        MenuItem itemAnnuler = new MenuItem("❌ Annuler la mission");
-        itemAnnuler.setOnAction(e -> {
-            if (confirmerAction("Annuler la mission",
-                    "Voulez-vous vraiment annuler la mission '" + demande.getPoste() + "' et alerter les ouvriers ?")) {
-                mettreAJourStatutMission(demande.getIdMission(), demande.getPoste(), "ANNULEE");
-            }
-        });
-        MenuItem itemCloturer = new MenuItem("✅ Clôturer la mission");
-        itemCloturer.setOnAction(e -> {
-            if (confirmerAction("Clôturer la mission",
-                    "Voulez-vous vraiment marquer la mission '" + demande.getPoste() + "' comme Terminée ?")) {
-                mettreAJourStatutMission(demande.getIdMission(), demande.getPoste(), "TERMINEE");
-            }
-        });
-        menu.getItems().addAll(itemMatcher, new SeparatorMenuItem(), itemReporter, itemAnnuler, itemCloturer);
+        MenuItem itemSupprimer = new MenuItem("🗑 Supprimer la mission");
+        itemSupprimer.setOnAction(e -> supprimerMission(demande));
+
+        if (!fermee) {
+            MenuItem itemMatcher = new MenuItem("🔍 Lancer le Matching pour cette demande");
+            itemMatcher.setOnAction(e -> {
+                afficherVueDemandes();
+                afficherTravailleursCompatibles(demande);
+            });
+            MenuItem itemReporter = new MenuItem("📅 Reporter la mission (+3 jours)");
+            itemReporter.setOnAction(e -> {
+                if (confirmerAction("Reporter la mission",
+                        "Reporter la mission '" + demande.getPoste() + "' de 3 jours et notifier les ouvriers ?")) {
+                    reporterMission(demande, 3);
+                }
+            });
+            MenuItem itemAnnuler = new MenuItem("❌ Annuler la mission");
+            itemAnnuler.setOnAction(e -> {
+                if (confirmerAction("Annuler la mission",
+                        "Voulez-vous vraiment annuler la mission '" + demande.getPoste() + "' et alerter les ouvriers ?")) {
+                    mettreAJourStatutMission(demande.getIdMission(), demande.getPoste(), "ANNULEE");
+                }
+            });
+            MenuItem itemCloturer = new MenuItem("✅ Clôturer la mission");
+            itemCloturer.setOnAction(e -> {
+                if (confirmerAction("Clôturer la mission",
+                        "Voulez-vous vraiment marquer la mission '" + demande.getPoste() + "' comme Terminée ?")) {
+                    mettreAJourStatutMission(demande.getIdMission(), demande.getPoste(), "TERMINEE");
+                }
+            });
+            menu.getItems().addAll(itemMatcher, new SeparatorMenuItem(), itemReporter, itemAnnuler, itemCloturer,
+                    new SeparatorMenuItem(), itemSupprimer);
+        } else {
+            menu.getItems().add(itemSupprimer);
+        }
         carte.setOnContextMenuRequested(e -> menu.show(carte, e.getScreenX(), e.getScreenY()));
 
         return carte;
+    }
+
+    /** Supprime définitivement une mission (et ses affectations / rappels). Alerte les ouvriers si elle était active. */
+    private void supprimerMission(DemandePersonnel demande) {
+        String statut = demande.getStatut() != null ? demande.getStatut().trim().toUpperCase() : "";
+        boolean fermee = statut.contains("TERMIN") || statut.contains("ANNUL");
+        String poste = demande.getPoste() != null ? demande.getPoste() : "Mission";
+
+        String message = fermee
+                ? "Supprimer définitivement la mission '" + poste + "' ?"
+                : "La mission '" + poste + "' est encore active. La supprimer définitivement et alerter les ouvriers concernés ?";
+        if (!confirmerAction("Supprimer la mission", message)) return;
+
+        int id = demande.getIdMission();
+
+        if (!fermee) {
+            notifierCandidatsMission(id,
+                    "❌ Annulation : La mission « " + poste + " » a été annulée par l'exploitation.");
+        }
+
+        try (Connection conn = Singleton.getConnection()) {
+            supprimerLignesLiees(conn, "DELETE FROM notification WHERE id_mission = ?", id);
+            supprimerLignesLiees(conn, "DELETE FROM affectation WHERE id_mission = ?", id);
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM demande_personnel WHERE id_mission = ?")) {
+                ps.setInt(1, id);
+                ps.executeUpdate();
+            }
+
+            if (missionSelectionnee != null && missionSelectionnee.getIdMission() == id) {
+                afficherTravailleursCompatibles(null);
+            }
+            chargerDonneesDashboard();
+            afficherAlerte(Alert.AlertType.INFORMATION, "Mission supprimée",
+                    "La mission '" + poste + "' a été supprimée.");
+        } catch (Exception e) {
+            afficherAlerte(Alert.AlertType.ERROR, "Erreur SQL",
+                    "Impossible de supprimer la mission : " + e.getMessage());
+        }
+    }
+
+    private void supprimerLignesLiees(Connection conn, String sql, int idMission) {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, idMission);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            System.err.println("Suppression liée ignorée : " + e.getMessage());
+        }
     }
 
 
@@ -1100,6 +1272,240 @@ public class MissionController {
     @FXML public void afficherVueDemandes() { basculerVue(vueDemandes, btnNavDemandes); }
     @FXML public void afficherVueCandidats() { basculerVue(vueCandidats, btnNavCandidats); chargerTousLesCandidats(); }
     @FXML public void afficherVuePlanning() { basculerVue(vuePlanning, btnNavPlanning); }
+    @FXML public void afficherVueSuivi() { basculerVue(vueSuivi, btnNavSuivi); chargerSuiviRecruteur(); }
+
+    // =========================================================================
+    // PAGE "CONGÉS & RÉPONSES" : demandes de congé + acceptations / refus de missions
+    // =========================================================================
+    private void chargerSuiviRecruteur() {
+        chargerDemandesCongeRecruteur();
+        chargerReponsesMissionsRecruteur();
+    }
+
+    private void chargerDemandesCongeRecruteur() {
+        if (vboxConges == null) return;
+        vboxConges.getChildren().clear();
+
+        String sql = "SELECT c.id_conge, c.id_candidat, c.date_debut, c.date_fin, c.motif, c.statut, " +
+                     "u.prenom, u.nom, u.telephone " +
+                     "FROM demande_conge c " +
+                     "JOIN travailleur t ON t.id_candidat = c.id_candidat " +
+                     "JOIN utilisateur u ON u.id_utilisateur = t.id_utilisateur " +
+                     "ORDER BY CASE WHEN UPPER(TRIM(c.statut)) LIKE '%ATTENTE%' THEN 0 ELSE 1 END, c.id_conge DESC " +
+                     "LIMIT 50";
+
+        int enAttente = 0;
+        boolean auMoinsUne = false;
+        try (Connection conn = Singleton.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                auMoinsUne = true;
+                String statut = rs.getString("statut") != null ? rs.getString("statut").trim().toUpperCase() : "EN ATTENTE";
+                if (statut.contains("ATTENTE")) enAttente++;
+
+                vboxConges.getChildren().add(creerCarteCongeRecruteur(
+                        rs.getInt("id_conge"),
+                        rs.getInt("id_candidat"),
+                        rs.getString("prenom") + " " + rs.getString("nom"),
+                        rs.getString("telephone"),
+                        String.valueOf(rs.getDate("date_debut")),
+                        String.valueOf(rs.getDate("date_fin")),
+                        rs.getString("motif") != null ? rs.getString("motif") : "Congé",
+                        statut));
+            }
+        } catch (Exception e) {
+            System.err.println("Erreur chargement congés recruteur : " + e.getMessage());
+        }
+
+        if (!auMoinsUne) {
+            Label vide = new Label("Aucune demande de congé pour le moment.");
+            vide.setStyle("-fx-text-fill: #64748B; -fx-font-size: 13px;");
+            vboxConges.getChildren().add(vide);
+        }
+        if (lblNbConges != null) {
+            lblNbConges.setText(enAttente + " en attente");
+        }
+        if (btnNavSuivi != null) {
+            btnNavSuivi.setText(enAttente > 0 ? "🔔  Congés & Réponses (" + enAttente + ")" : "🔔  Congés & Réponses");
+        }
+    }
+
+    private VBox creerCarteCongeRecruteur(int idConge, int idCandidat, String nom, String tel,
+                                          String debut, String fin, String motif, String statut) {
+        String bgCarte, borderCarte, bgBadge, textBadge, labelStatut;
+        if (statut.contains("ACCEPT")) {
+            bgCarte = "#F0FDF4"; borderCarte = "#BBF7D0"; bgBadge = "#DCFCE7"; textBadge = "#15803D"; labelStatut = "ACCEPTÉE";
+        } else if (statut.contains("REFUS")) {
+            bgCarte = "#FEF2F2"; borderCarte = "#FECACA"; bgBadge = "#FEE2E2"; textBadge = "#DC2626"; labelStatut = "REFUSÉE";
+        } else {
+            bgCarte = "#FFFBEB"; borderCarte = "#FDE68A"; bgBadge = "#FEF3C7"; textBadge = "#B45309"; labelStatut = "EN ATTENTE";
+        }
+
+        VBox carte = new VBox(8);
+        carte.setStyle("-fx-background-color: " + bgCarte + "; -fx-border-color: " + borderCarte + "; " +
+                       "-fx-border-width: 1.2; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 14 16;");
+
+        HBox header = new HBox(10);
+        header.setAlignment(Pos.CENTER_LEFT);
+        Label lblNom = new Label(nom);
+        lblNom.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #0F172A;");
+        lblNom.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(lblNom, Priority.ALWAYS);
+        Label badge = new Label(labelStatut);
+        badge.setStyle("-fx-background-color: " + bgBadge + "; -fx-text-fill: " + textBadge + "; " +
+                       "-fx-font-size: 11px; -fx-font-weight: bold; -fx-background-radius: 6; -fx-padding: 3 10;");
+        header.getChildren().addAll(lblNom, badge);
+
+        Label lblMotif = new Label("Motif : " + motif);
+        lblMotif.setWrapText(true);
+        lblMotif.setStyle("-fx-font-size: 13px; -fx-text-fill: #1E293B;");
+
+        Label lblDates = new Label("📅 Du " + debut + "  •  Au " + fin + (tel != null ? "   •   📞 " + tel : ""));
+        lblDates.setStyle("-fx-font-size: 12px; -fx-text-fill: #475569;");
+
+        carte.getChildren().addAll(header, lblMotif, lblDates);
+
+        if (statut.contains("ATTENTE")) {
+            HBox actions = new HBox(10);
+            actions.setAlignment(Pos.CENTER_RIGHT);
+
+            Button btnRefuser = new Button("✕ Refuser");
+            btnRefuser.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: #FECACA; -fx-border-radius: 8; " +
+                                "-fx-background-radius: 8; -fx-text-fill: #DC2626; -fx-font-size: 12px; " +
+                                "-fx-font-weight: bold; -fx-padding: 6 14; -fx-cursor: hand;");
+            btnRefuser.setOnAction(e -> repondreDemandeConge(idConge, idCandidat, nom, debut, fin, false));
+
+            Button btnAccepter = new Button("✓ Accepter");
+            btnAccepter.setStyle("-fx-background-color: #15803D; -fx-text-fill: white; -fx-background-radius: 8; " +
+                                 "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 6 14; -fx-cursor: hand;");
+            btnAccepter.setOnAction(e -> repondreDemandeConge(idConge, idCandidat, nom, debut, fin, true));
+
+            actions.getChildren().addAll(btnRefuser, btnAccepter);
+            carte.getChildren().add(actions);
+        }
+        return carte;
+    }
+
+    private void repondreDemandeConge(int idConge, int idCandidat, String nom, String debut, String fin, boolean accepter) {
+        String verbe = accepter ? "accepter" : "refuser";
+        if (!confirmerAction("Demande de congé",
+                "Voulez-vous " + verbe + " la demande de congé de " + nom + " (du " + debut + " au " + fin + ") ?")) {
+            return;
+        }
+
+        String nouveauStatut = accepter ? "ACCEPTEE" : "REFUSEE";
+        try (Connection conn = Singleton.getConnection();
+             PreparedStatement ps = conn.prepareStatement("UPDATE demande_conge SET statut = ? WHERE id_conge = ?")) {
+            ps.setString(1, nouveauStatut);
+            ps.setInt(2, idConge);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            afficherAlerte(Alert.AlertType.ERROR, "Erreur SQL", e.getMessage());
+            return;
+        }
+
+        String message = accepter
+                ? "✅ Votre demande de congé du " + debut + " au " + fin + " a été acceptée."
+                : "❌ Votre demande de congé du " + debut + " au " + fin + " a été refusée.";
+        notifierCandidat(idCandidat, "REPONSE CONGE", message);
+
+        chargerSuiviRecruteur();
+    }
+
+    private void chargerReponsesMissionsRecruteur() {
+        if (vboxReponsesMissions == null) return;
+        vboxReponsesMissions.getChildren().clear();
+
+        String sql = "SELECT a.id_affectation, a.statut, dp.poste, dp.lieu, dp.date_debut, dp.date_fin, " +
+                     "u.prenom, u.nom " +
+                     "FROM affectation a " +
+                     "JOIN demande_personnel dp ON dp.id_mission = a.id_mission " +
+                     "JOIN travailleur t ON t.id_candidat = a.id_candidat " +
+                     "JOIN utilisateur u ON u.id_utilisateur = t.id_utilisateur " +
+                     "WHERE LOWER(TRIM(a.statut)) IN ('acceptée', 'acceptee', 'refusée', 'refusee', 'confirmée', 'confirmee') " +
+                     "ORDER BY a.id_affectation DESC LIMIT 50";
+
+        int nbAcceptees = 0, nbRefusees = 0;
+        boolean auMoinsUne = false;
+        try (Connection conn = Singleton.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                auMoinsUne = true;
+                String statut = rs.getString("statut") != null ? rs.getString("statut").trim().toLowerCase() : "";
+                boolean refusee = statut.startsWith("refus");
+                if (refusee) nbRefusees++; else nbAcceptees++;
+
+                String nom = rs.getString("prenom") + " " + rs.getString("nom");
+                String poste = rs.getString("poste") != null ? rs.getString("poste") : "Mission";
+                String lieu = rs.getString("lieu") != null ? rs.getString("lieu") : "Maroc";
+                String periode = "Du " + rs.getDate("date_debut") + " au " + rs.getDate("date_fin");
+
+                vboxReponsesMissions.getChildren().add(
+                        creerCarteReponseMission(nom, poste, lieu, periode, refusee));
+            }
+        } catch (Exception e) {
+            System.err.println("Erreur chargement réponses missions : " + e.getMessage());
+        }
+
+        if (!auMoinsUne) {
+            Label vide = new Label("Aucune réponse d'ouvrier pour le moment.");
+            vide.setStyle("-fx-text-fill: #64748B; -fx-font-size: 13px;");
+            vboxReponsesMissions.getChildren().add(vide);
+        }
+        if (lblNbReponses != null) {
+            lblNbReponses.setText(nbAcceptees + " acceptée(s) • " + nbRefusees + " refus");
+        }
+    }
+
+    private VBox creerCarteReponseMission(String nom, String poste, String lieu, String periode, boolean refusee) {
+        String bgCarte = refusee ? "#FEF2F2" : "#F0FDF4";
+        String borderCarte = refusee ? "#FECACA" : "#BBF7D0";
+        String bgBadge = refusee ? "#FEE2E2" : "#DCFCE7";
+        String textBadge = refusee ? "#DC2626" : "#15803D";
+
+        VBox carte = new VBox(6);
+        carte.setStyle("-fx-background-color: " + bgCarte + "; -fx-border-color: " + borderCarte + "; " +
+                       "-fx-border-width: 1.2; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 14 16;");
+
+        HBox header = new HBox(10);
+        header.setAlignment(Pos.CENTER_LEFT);
+        Label lblNom = new Label(nom);
+        lblNom.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #0F172A;");
+        lblNom.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(lblNom, Priority.ALWAYS);
+        Label badge = new Label(refusee ? "A REFUSÉ" : "A ACCEPTÉ");
+        badge.setStyle("-fx-background-color: " + bgBadge + "; -fx-text-fill: " + textBadge + "; " +
+                       "-fx-font-size: 11px; -fx-font-weight: bold; -fx-background-radius: 6; -fx-padding: 3 10;");
+        header.getChildren().addAll(lblNom, badge);
+
+        Label lblMission = new Label("📋 " + poste + " • " + lieu);
+        lblMission.setWrapText(true);
+        lblMission.setStyle("-fx-font-size: 13px; -fx-text-fill: #1E293B;");
+        Label lblPeriode = new Label("📅 " + periode);
+        lblPeriode.setStyle("-fx-font-size: 12px; -fx-text-fill: #475569;");
+
+        carte.getChildren().addAll(header, lblMission, lblPeriode);
+        return carte;
+    }
+
+    /** Envoie une notification à un ouvrier (visible dans son onglet Notifications). */
+    private void notifierCandidat(int idCandidat, String canal, String message) {
+        String sql = "INSERT INTO notification (id_candidat, id_mission, canal, message, statut_envoi) VALUES (?, NULL, ?, ?, 'NON LU')";
+        for (String c : new String[]{canal, "ALERTE MISSION"}) {
+            try (Connection conn = Singleton.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, idCandidat);
+                ps.setString(2, c);
+                ps.setString(3, message);
+                ps.executeUpdate();
+                return;
+            } catch (Exception e) {
+                System.err.println("Erreur envoi notification (" + c + ") : " + e.getMessage());
+            }
+        }
+    }
 
     private void chargerRapports() {
         try {
@@ -1131,7 +1537,7 @@ public class MissionController {
 
         for (ScrollPane sp : new ScrollPane[]{
                 vueDashboard, vueDemandes, vueCandidats,
-                vuePlanning, vueRapports
+                vuePlanning, vueRapports, vueSuivi
         }) {
             if (sp != null) {
                 sp.setVisible(sp == vueActive);
@@ -1141,7 +1547,7 @@ public class MissionController {
 
         for (Button btn : new Button[]{
                 btnNavDashboard, btnNavCandidats,
-                btnNavDemandes, btnNavPlanning, btnNavRapports
+                btnNavDemandes, btnNavPlanning, btnNavRapports, btnNavSuivi
         }) {
             if (btn != null) {
                 if (btn == btnActif) {
