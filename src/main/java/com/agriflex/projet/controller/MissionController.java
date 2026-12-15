@@ -15,12 +15,10 @@ import java.util.Optional;
 import com.agriflex.projet.dao.RegionDAO;
 import com.agriflex.projet.model.CritereRechercheTravailleur;
 import com.agriflex.projet.model.DemandePersonnel;
-import com.agriflex.projet.model.Rapport;
 import com.agriflex.projet.model.Travailleur;
 import com.agriflex.projet.model.Utilisateur;
 import com.agriflex.projet.service.AffectationService;
 import com.agriflex.projet.service.MatchingService;
-import com.agriflex.projet.service.RapportService;
 import com.agriflex.projet.util.Singleton;
 
 import javafx.beans.property.SimpleStringProperty;
@@ -29,6 +27,8 @@ import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.HPos;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -47,8 +47,11 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -57,20 +60,24 @@ import javafx.stage.Stage;
 
 public class MissionController {
 
-    private final RapportService rapportService = new RapportService();
 
     // Navigation & Vues
-    @FXML private Button btnNavDashboard, btnNavCandidats, btnNavDemandes, btnNavPlanning, btnNavRapports;
+    @FXML private Button btnNavDashboard, btnNavCandidats, btnNavDemandes, btnNavPlanning;
     @FXML private Button btnNavSuivi;
 
-    @FXML private ScrollPane vueDashboard, vueDemandes, vueCandidats, vuePlanning, vueRapports;
+    @FXML private ScrollPane vueDashboard, vueDemandes, vueCandidats, vuePlanning;
 
     // Page "Congés & Réponses" du recruteur
     @FXML private ScrollPane vueSuivi;
     @FXML private VBox vboxConges, vboxReponsesMissions;
     @FXML private Label lblNbConges, lblNbReponses;
 
-    @FXML private VBox vboxRapports;
+    // Page Planning (calendrier)
+    @FXML private Label lblMoisPlanning, lblTitreCalendrier;
+    @FXML private ComboBox<String> cbPlanningRegion, cbPlanningCulture;
+    @FXML private HBox boxSemaines;
+    @FXML private VBox boxCalendrierPlanning;
+
 
     // KPI & Dashboard (Cartes Demandes Urgentes)
     @FXML private Label lblBadgeRecruteur, lblKpiInscrits, lblKpiDisponibles, lblKpiMissions;
@@ -116,8 +123,8 @@ public class MissionController {
         chargerListesFormulaire();
         chargerDonneesDashboard();
         chargerTousLesCandidats();
-        chargerRapports();
         chargerSuiviRecruteur();
+        configurerPlanning();
     }
 
     public void initData(Utilisateur user) {
@@ -664,7 +671,13 @@ public class MissionController {
                         );
                         missions.add(dp);
 
-                        if (boxAlertesRotation != null) {
+                        String statutDp = dp.getStatut() != null ? dp.getStatut().toUpperCase() : "";
+                        boolean finProche = dp.getDateFin() != null
+                                && !dp.getDateFin().isBefore(LocalDate.now())
+                                && !dp.getDateFin().isAfter(LocalDate.now().plusDays(JOURS_URGENCE))
+                                && !statutDp.contains("TERMIN") && !statutDp.contains("ANNUL");
+
+                        if (boxAlertesRotation != null && finProche) {
                             HBox carteAlerte = new HBox(15);
                             carteAlerte.setStyle("-fx-background-color: #FFFBEB; -fx-border-color: #FDE68A; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 14;");
                             Label info = new Label("📌 " + dp.getPoste() + " — " + dp.getLieu() + " (" + dp.getNombreTravailleurs() + " ouvriers • Fin : " + dp.getDateFin() + ")");
@@ -686,6 +699,12 @@ public class MissionController {
             }
         } catch (Exception e) {
             e.printStackTrace();
+        }
+
+        if (boxAlertesRotation != null && boxAlertesRotation.getChildren().isEmpty()) {
+            Label aucune = new Label("Aucune mission ne se termine dans les " + JOURS_URGENCE + " prochains jours.");
+            aucune.setStyle("-fx-text-fill: #64748B; -fx-font-size: 13px;");
+            boxAlertesRotation.getChildren().add(aucune);
         }
 
         chargerTauxReaffectation();
@@ -1271,7 +1290,13 @@ public class MissionController {
     @FXML public void afficherVueDashboard() { basculerVue(vueDashboard, btnNavDashboard); chargerDonneesDashboard(); }
     @FXML public void afficherVueDemandes() { basculerVue(vueDemandes, btnNavDemandes); }
     @FXML public void afficherVueCandidats() { basculerVue(vueCandidats, btnNavCandidats); chargerTousLesCandidats(); }
-    @FXML public void afficherVuePlanning() { basculerVue(vuePlanning, btnNavPlanning); }
+    @FXML public void afficherVuePlanning() {
+        basculerVue(vuePlanning, btnNavPlanning);
+        chargerDonneesDashboard();                 // clôture automatique + alertes de fin de mission
+        basculerSurMoisCourantSiNouveauMois();     // nouveau mois => le planning passe au mois courant
+        initialiserFiltresPlanning();
+        dessinerPlanning();
+    }
     @FXML public void afficherVueSuivi() { basculerVue(vueSuivi, btnNavSuivi); chargerSuiviRecruteur(); }
 
     // =========================================================================
@@ -1507,29 +1532,420 @@ public class MissionController {
         }
     }
 
-    private void chargerRapports() {
-        try {
-            vboxRapports.getChildren().clear();
+    // =========================================================================
+    // PLANNING SAISONNIER : calendrier (Gantt) des missions, mois par mois
+    // =========================================================================
+    private java.time.YearMonth moisPlanning = java.time.YearMonth.now();
+    private java.time.YearMonth dernierMoisCourant = java.time.YearMonth.now();
+    private int semainePlanning = 0; // 0 = mois entier, 1..4 = semaine
+    private boolean planningEnChargement = false;
+    private final List<String[]> lignesPlanningAffichees = new ArrayList<>();
+    private static final String TOUTES_REGIONS = "Toutes les régions";
+    private static final String TOUTES_CULTURES = "Toutes les cultures";
+    private static final String COULEUR_EN_COURS = "#10B981";
+    private static final String COULEUR_A_VENIR = "#3B82F6";
+    private static final String COULEUR_URGENT = "#F59E0B";
+    private static final String COULEUR_TERMINEE = "#64748B";
 
-            for (Rapport rapport : rapportService.obtenirTousLesRapports()) {
+    private void configurerPlanning() {
+        construireBoutonsSemaines();
+        if (cbPlanningRegion != null) {
+            cbPlanningRegion.valueProperty().addListener((o, a, b) -> { if (!planningEnChargement) dessinerPlanning(); });
+        }
+        if (cbPlanningCulture != null) {
+            cbPlanningCulture.valueProperty().addListener((o, a, b) -> { if (!planningEnChargement) dessinerPlanning(); });
+        }
+        initialiserFiltresPlanning();
+        dessinerPlanning();
 
-                VBox carte = new VBox(8);
-                carte.setStyle("-fx-background-color: white; -fx-padding: 18; -fx-background-radius: 10;");
+        // Toutes les 5 minutes : si un nouveau mois a commencé, le planning passe tout seul au mois courant
+        javafx.animation.Timeline verification = new javafx.animation.Timeline(
+                new javafx.animation.KeyFrame(javafx.util.Duration.minutes(5), e -> {
+                    if (basculerSurMoisCourantSiNouveauMois() && vuePlanning != null && vuePlanning.isVisible()) {
+                        dessinerPlanning();
+                    }
+                }));
+        verification.setCycleCount(javafx.animation.Timeline.INDEFINITE);
+        verification.play();
+    }
 
-                Label titre = new Label(rapport.getTitre());
-                titre.setStyle("-fx-font-size: 17px; -fx-font-weight: bold;");
+    /** Si un nouveau mois a commencé depuis la dernière vérification, le planning se place sur le mois courant. */
+    private boolean basculerSurMoisCourantSiNouveauMois() {
+        java.time.YearMonth maintenant = java.time.YearMonth.now();
+        if (!maintenant.equals(dernierMoisCourant)) {
+            dernierMoisCourant = maintenant;
+            moisPlanning = maintenant;
+            semainePlanning = 0;
+            construireBoutonsSemaines();
+            return true;
+        }
+        return false;
+    }
 
-                Label description = new Label(rapport.getDescription());
+    @FXML public void planningMoisPrecedent() {
+        moisPlanning = moisPlanning.minusMonths(1);
+        semainePlanning = 0;
+        construireBoutonsSemaines();
+        dessinerPlanning();
+    }
 
-                Label valeur = new Label(String.valueOf(rapport.getValeur()));
-                valeur.setStyle("-fx-font-size: 25px; -fx-font-weight: bold; -fx-text-fill: #2563EB;");
+    @FXML public void planningMoisSuivant() {
+        moisPlanning = moisPlanning.plusMonths(1);
+        semainePlanning = 0;
+        construireBoutonsSemaines();
+        dessinerPlanning();
+    }
 
-                carte.getChildren().addAll(titre, description, valeur);
-                vboxRapports.getChildren().add(carte);
+    @FXML public void planningMoisCourant() {
+        moisPlanning = java.time.YearMonth.now();
+        semainePlanning = 0;
+        construireBoutonsSemaines();
+        dessinerPlanning();
+    }
+
+    private String styleBoutonSemaine(boolean actif) {
+        return actif
+                ? "-fx-background-color: #DBEAFE; -fx-text-fill: #2563EB; -fx-font-weight: bold; -fx-font-size: 12px; -fx-background-radius: 6; -fx-padding: 4 10; -fx-cursor: hand;"
+                : "-fx-background-color: #F1F5F9; -fx-text-fill: #475569; -fx-font-size: 12px; -fx-background-radius: 6; -fx-padding: 4 10; -fx-cursor: hand;";
+    }
+
+    private void construireBoutonsSemaines() {
+        if (boxSemaines == null) return;
+        boxSemaines.getChildren().clear();
+        String[] libelles = {"Mois", "1", "2", "3", "4"};
+        for (int i = 0; i < libelles.length; i++) {
+            final int numero = i;
+            Button b = new Button(libelles[i]);
+            b.setStyle(styleBoutonSemaine(i == semainePlanning));
+            b.setOnAction(e -> {
+                semainePlanning = numero;
+                construireBoutonsSemaines();
+                dessinerPlanning();
+            });
+            boxSemaines.getChildren().add(b);
+        }
+    }
+
+    /** Remplit les listes Région / Culture à partir des missions existantes. */
+    private void initialiserFiltresPlanning() {
+        if (cbPlanningRegion == null || cbPlanningCulture == null) return;
+
+        String regionChoisie = cbPlanningRegion.getValue();
+        String cultureChoisie = cbPlanningCulture.getValue();
+
+        java.util.TreeSet<String> regions = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        java.util.TreeSet<String> cultures = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        try (Connection conn = Singleton.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT DISTINCT lieu, competence_requise FROM demande_personnel");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                String lieu = rs.getString("lieu");
+                if (lieu != null && !lieu.isBlank()) regions.add(lieu.trim());
+                cultures.addAll(MatchingService.decouperCompetences(rs.getString("competence_requise")));
             }
-
         } catch (Exception e) {
-            e.printStackTrace();
+            System.err.println("Erreur filtres planning : " + e.getMessage());
+        }
+
+        planningEnChargement = true;
+        ObservableList<String> itemsRegions = FXCollections.observableArrayList(TOUTES_REGIONS);
+        itemsRegions.addAll(regions);
+        cbPlanningRegion.setItems(itemsRegions);
+        cbPlanningRegion.setValue(regionChoisie != null && itemsRegions.contains(regionChoisie) ? regionChoisie : TOUTES_REGIONS);
+
+        ObservableList<String> itemsCultures = FXCollections.observableArrayList(TOUTES_CULTURES);
+        itemsCultures.addAll(cultures);
+        cbPlanningCulture.setItems(itemsCultures);
+        cbPlanningCulture.setValue(cultureChoisie != null && itemsCultures.contains(cultureChoisie) ? cultureChoisie : TOUTES_CULTURES);
+        planningEnChargement = false;
+    }
+
+    private GridPane creerGrilleJours(int nbColonnes) {
+        GridPane grille = new GridPane();
+        for (int i = 0; i < nbColonnes; i++) {
+            ColumnConstraints cc = new ColumnConstraints();
+            cc.setPercentWidth(100.0 / nbColonnes);
+            cc.setHgrow(Priority.ALWAYS);
+            grille.getColumnConstraints().add(cc);
+        }
+        return grille;
+    }
+
+    /** terminee / urgent / avenir / encours */
+    private String categoriePlanning(LocalDate debut, LocalDate fin, String statut, LocalDate aujourdhui) {
+        String st = statut != null ? statut.toUpperCase() : "";
+        if (st.contains("TERMIN") || fin.isBefore(aujourdhui)) return "terminee";
+        if (debut.isAfter(aujourdhui)) {
+            long jours = java.time.temporal.ChronoUnit.DAYS.between(aujourdhui, debut);
+            return jours <= JOURS_URGENCE ? "urgent" : "avenir";
+        }
+        return "encours";
+    }
+
+    private String couleurPlanning(String categorie) {
+        switch (categorie) {
+            case "terminee": return COULEUR_TERMINEE;
+            case "urgent": return COULEUR_URGENT;
+            case "avenir": return COULEUR_A_VENIR;
+            default: return COULEUR_EN_COURS;
+        }
+    }
+
+    private String libellePlanning(String categorie) {
+        switch (categorie) {
+            case "terminee": return "Terminée";
+            case "urgent": return "Démarre bientôt";
+            case "avenir": return "À venir";
+            default: return "En cours";
+        }
+    }
+
+    private void dessinerPlanning() {
+        if (boxCalendrierPlanning == null) return;
+        boxCalendrierPlanning.getChildren().clear();
+        lignesPlanningAffichees.clear();
+
+        String nomMois = moisPlanning.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.FRENCH);
+        nomMois = nomMois.substring(0, 1).toUpperCase() + nomMois.substring(1) + " " + moisPlanning.getYear();
+        if (lblMoisPlanning != null) lblMoisPlanning.setText(nomMois);
+        if (lblTitreCalendrier != null) lblTitreCalendrier.setText("Vue Calendrier — " + nomMois);
+
+        int joursMois = moisPlanning.lengthOfMonth();
+        int premier = 1;
+        int dernier = joursMois;
+        if (semainePlanning >= 1 && semainePlanning <= 4) {
+            premier = (semainePlanning - 1) * 7 + 1;
+            dernier = (semainePlanning == 4) ? joursMois : semainePlanning * 7;
+        }
+        final int pj = premier;
+        final int nbCols = dernier - premier + 1;
+        final LocalDate debutPlage = moisPlanning.atDay(premier);
+        final LocalDate finPlage = moisPlanning.atDay(dernier);
+        final LocalDate aujourdhui = LocalDate.now();
+
+        // ----- En-tête : numéros des jours
+        HBox entete = new HBox();
+        entete.setAlignment(Pos.CENTER_LEFT);
+        entete.setStyle("-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-width: 1 0 1 0; -fx-padding: 10 0;");
+        Label colGauche = new Label("RÉGION / MISSION");
+        colGauche.setMinWidth(210);
+        colGauche.setPrefWidth(210);
+        colGauche.setMaxWidth(210);
+        colGauche.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #94A3B8; -fx-padding: 0 0 0 18;");
+
+        GridPane grilleJours = creerGrilleJours(nbCols);
+        int pas = nbCols > 15 ? 2 : 1;
+        for (int i = 0; i < nbCols; i++) {
+            boolean estAujourdhui = moisPlanning.atDay(pj + i).equals(aujourdhui);
+            if (i % pas == 0 || estAujourdhui) {
+                Label jour = new Label(String.valueOf(pj + i));
+                jour.setStyle(estAujourdhui
+                        ? "-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: white; -fx-background-color: #2563EB; -fx-background-radius: 10; -fx-padding: 1 6;"
+                        : "-fx-font-size: 11px; -fx-text-fill: #64748B;");
+                GridPane.setHalignment(jour, HPos.CENTER);
+                grilleJours.add(jour, i, 0);
+            }
+        }
+        HBox.setHgrow(grilleJours, Priority.ALWAYS);
+        entete.getChildren().addAll(colGauche, grilleJours);
+        boxCalendrierPlanning.getChildren().add(entete);
+
+        // ----- Missions du mois (celles qui chevauchent la période affichée)
+        StringBuilder sql = new StringBuilder(
+                "SELECT id_mission, id_entreprise, poste, description, nombre_travailleurs, lieu, " +
+                "date_debut, date_fin, competence_requise, statut " +
+                "FROM demande_personnel " +
+                "WHERE date_debut <= ? AND date_fin >= ? " +
+                "AND COALESCE(UPPER(TRIM(statut)), '') <> 'ANNULEE' ");
+        List<Object> params = new ArrayList<>();
+        params.add(Date.valueOf(finPlage));
+        params.add(Date.valueOf(debutPlage));
+
+        String region = (cbPlanningRegion != null) ? cbPlanningRegion.getValue() : null;
+        if (region != null && !TOUTES_REGIONS.equals(region)) {
+            sql.append("AND lieu = ? ");
+            params.add(region);
+        }
+        String culture = (cbPlanningCulture != null) ? cbPlanningCulture.getValue() : null;
+        if (culture != null && !TOUTES_CULTURES.equals(culture)) {
+            sql.append("AND LOWER(competence_requise) LIKE ? ");
+            params.add("%" + culture.toLowerCase() + "%");
+        }
+        sql.append("ORDER BY lieu, date_debut, id_mission");
+
+        int nbLignes = 0;
+        try (Connection conn = Singleton.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) {
+                ps.setObject(i + 1, params.get(i));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    LocalDate debut = rs.getDate("date_debut") != null ? rs.getDate("date_debut").toLocalDate() : LocalDate.now();
+                    LocalDate fin = rs.getDate("date_fin") != null ? rs.getDate("date_fin").toLocalDate() : LocalDate.now();
+                    DemandePersonnel d = new DemandePersonnel(
+                            rs.getInt("id_mission"), rs.getInt("id_entreprise"),
+                            rs.getString("poste"), rs.getString("description"),
+                            rs.getInt("nombre_travailleurs"), rs.getString("lieu"),
+                            debut, fin, rs.getString("competence_requise"), rs.getString("statut"));
+
+                    HBox ligne = creerLignePlanning(d, pj, nbCols, debutPlage, finPlage, aujourdhui);
+                    if (ligne != null) {
+                        boxCalendrierPlanning.getChildren().add(ligne);
+                        nbLignes++;
+                        lignesPlanningAffichees.add(new String[]{
+                                d.getLieu() != null ? d.getLieu() : "", d.getPoste() != null ? d.getPoste() : "",
+                                d.getCompetenceRequise() != null ? d.getCompetenceRequise() : "",
+                                String.valueOf(d.getNombreTravailleurs()), String.valueOf(debut), String.valueOf(fin),
+                                libellePlanning(categoriePlanning(debut, fin, d.getStatut(), aujourdhui))});
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Erreur chargement planning : " + e.getMessage());
+        }
+
+        if (nbLignes == 0) {
+            Label vide = new Label("Aucune mission planifiée sur cette période.");
+            vide.setStyle("-fx-text-fill: #64748B; -fx-font-size: 13px; -fx-padding: 26 18;");
+            boxCalendrierPlanning.getChildren().add(vide);
+        }
+
+        boxCalendrierPlanning.getChildren().add(creerLegendePlanning());
+    }
+
+    private HBox creerLignePlanning(DemandePersonnel d, int pj, int nbCols,
+                                    LocalDate debutPlage, LocalDate finPlage, LocalDate aujourdhui) {
+        // La barre est découpée sur la période affichée : une mission commencée le mois dernier reste visible ce mois-ci
+        LocalDate debutBarre = d.getDateDebut().isBefore(debutPlage) ? debutPlage : d.getDateDebut();
+        LocalDate finBarre = d.getDateFin().isAfter(finPlage) ? finPlage : d.getDateFin();
+        if (finBarre.isBefore(debutBarre)) return null;
+
+        int colonne = debutBarre.getDayOfMonth() - pj;
+        int duree = finBarre.getDayOfMonth() - debutBarre.getDayOfMonth() + 1;
+
+        String categorie = categoriePlanning(d.getDateDebut(), d.getDateFin(), d.getStatut(), aujourdhui);
+        String couleur = couleurPlanning(categorie);
+
+        HBox ligne = new HBox();
+        ligne.setAlignment(Pos.CENTER_LEFT);
+        ligne.setMinHeight(60);
+        ligne.setStyle("-fx-background-color: white; -fx-border-color: #E2E8F0; -fx-border-width: 0 0 1 0;");
+
+        VBox gauche = new VBox(3);
+        gauche.setAlignment(Pos.CENTER_LEFT);
+        gauche.setMinWidth(210);
+        gauche.setPrefWidth(210);
+        gauche.setMaxWidth(210);
+        gauche.setStyle("-fx-padding: 0 8 0 18;");
+        Label lblLieu = new Label(d.getLieu() != null && !d.getLieu().isBlank() ? d.getLieu() : "Maroc");
+        lblLieu.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #0F172A;");
+        Label lblPoste = new Label(d.getPoste() != null ? d.getPoste() : "Mission");
+        lblPoste.setMaxWidth(190);
+        lblPoste.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
+        gauche.getChildren().addAll(lblLieu, lblPoste);
+
+        GridPane grille = creerGrilleJours(nbCols);
+        grille.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(grille, Priority.ALWAYS);
+
+        // Colonne d'aujourd'hui en bleu très clair
+        if (!aujourdhui.isBefore(debutPlage) && !aujourdhui.isAfter(finPlage)) {
+            Region bandeau = new Region();
+            bandeau.setStyle("-fx-background-color: rgba(37, 99, 235, 0.07);");
+            grille.add(bandeau, aujourdhui.getDayOfMonth() - pj, 0);
+        }
+
+        String competences = (d.getCompetenceRequise() != null && !d.getCompetenceRequise().isBlank())
+                ? d.getCompetenceRequise() : (d.getPoste() != null ? d.getPoste() : "Mission");
+        String texte = (d.getDateDebut().isBefore(debutPlage) ? "◀ " : "")
+                + competences + " — " + d.getNombreTravailleurs() + " ouvriers"
+                + (d.getDateFin().isAfter(finPlage) ? " ▶" : "");
+        Label barre = new Label(texte);
+        barre.setMaxWidth(Double.MAX_VALUE);
+        barre.setMinWidth(0);
+        barre.setStyle("-fx-background-color: " + couleur + "; -fx-text-fill: white; -fx-font-size: 11px; " +
+                       "-fx-font-weight: bold; -fx-background-radius: 6; -fx-padding: 8 10;");
+        GridPane.setMargin(barre, new Insets(0, 1, 0, 1));
+        GridPane.setFillWidth(barre, true);
+        barre.setTooltip(new Tooltip(
+                (d.getPoste() != null ? d.getPoste() : "Mission") + "\n" +
+                "Région : " + d.getLieu() + "\n" +
+                "Du " + d.getDateDebut() + " au " + d.getDateFin() + "\n" +
+                "Ouvriers requis : " + d.getNombreTravailleurs() + "\n" +
+                "Statut : " + libellePlanning(categorie)));
+        if (!"terminee".equals(categorie)) {
+            barre.setCursor(javafx.scene.Cursor.HAND);
+            barre.setOnMouseClicked(e -> {
+                afficherVueDemandes();
+                afficherTravailleursCompatibles(d);
+            });
+        }
+        grille.add(barre, colonne, 0, duree, 1);
+
+        ligne.getChildren().addAll(gauche, grille);
+        return ligne;
+    }
+
+    private HBox creerLegendePlanning() {
+        HBox legende = new HBox(20);
+        legende.setAlignment(Pos.CENTER_LEFT);
+        legende.setStyle("-fx-background-color: white; -fx-padding: 14 18;");
+        Label titre = new Label("Légende :");
+        titre.setStyle("-fx-font-size: 12px; -fx-text-fill: #94A3B8;");
+        legende.getChildren().add(titre);
+
+        String[][] elements = {
+                {COULEUR_EN_COURS, "Mission en cours"},
+                {COULEUR_A_VENIR, "À venir"},
+                {COULEUR_URGENT, "Démarre bientôt (urgent)"},
+                {COULEUR_TERMINEE, "Terminée"}
+        };
+        for (String[] el : elements) {
+            HBox item = new HBox(6);
+            item.setAlignment(Pos.CENTER_LEFT);
+            Region carre = new Region();
+            carre.setMinSize(11, 11);
+            carre.setPrefSize(11, 11);
+            carre.setMaxSize(11, 11);
+            carre.setStyle("-fx-background-color: " + el[0] + "; -fx-background-radius: 3;");
+            Label txt = new Label(el[1]);
+            txt.setStyle("-fx-font-size: 12px; -fx-text-fill: #475569;");
+            item.getChildren().addAll(carre, txt);
+            legende.getChildren().add(item);
+        }
+        return legende;
+    }
+
+    /** Exporte en CSV (ouvrable avec Excel) les missions affichées dans le planning. */
+    @FXML
+    public void exporterPlanning(ActionEvent event) {
+        if (lignesPlanningAffichees.isEmpty()) {
+            afficherAlerte(Alert.AlertType.WARNING, "Export impossible", "Aucune mission à exporter pour cette période.");
+            return;
+        }
+        javafx.stage.FileChooser choix = new javafx.stage.FileChooser();
+        choix.setTitle("Exporter le planning");
+        choix.setInitialFileName("planning_" + moisPlanning + ".csv");
+        choix.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Fichier CSV (Excel)", "*.csv"));
+        javafx.stage.Window fenetre = ((Node) event.getSource()).getScene().getWindow();
+        java.io.File fichier = choix.showSaveDialog(fenetre);
+        if (fichier == null) return;
+
+        StringBuilder sb = new StringBuilder("\uFEFF");
+        sb.append("Région;Poste;Compétences;Effectif;Début;Fin;Statut\n");
+        for (String[] l : lignesPlanningAffichees) {
+            for (int i = 0; i < l.length; i++) {
+                if (i > 0) sb.append(';');
+                sb.append('"').append(l[i].replace("\"", "\"\"")).append('"');
+            }
+            sb.append('\n');
+        }
+        try {
+            java.nio.file.Files.writeString(fichier.toPath(), sb.toString(), java.nio.charset.StandardCharsets.UTF_8);
+            afficherAlerte(Alert.AlertType.INFORMATION, "Planning exporté", "Fichier enregistré : " + fichier.getName());
+        } catch (Exception e) {
+            afficherAlerte(Alert.AlertType.ERROR, "Erreur d'export", e.getMessage());
         }
     }
 
@@ -1537,7 +1953,7 @@ public class MissionController {
 
         for (ScrollPane sp : new ScrollPane[]{
                 vueDashboard, vueDemandes, vueCandidats,
-                vuePlanning, vueRapports, vueSuivi
+                vuePlanning, vueSuivi
         }) {
             if (sp != null) {
                 sp.setVisible(sp == vueActive);
@@ -1547,7 +1963,7 @@ public class MissionController {
 
         for (Button btn : new Button[]{
                 btnNavDashboard, btnNavCandidats,
-                btnNavDemandes, btnNavPlanning, btnNavRapports, btnNavSuivi
+                btnNavDemandes, btnNavPlanning, btnNavSuivi
         }) {
             if (btn != null) {
                 if (btn == btnActif) {
@@ -1591,24 +2007,5 @@ public class MissionController {
         alert.setHeaderText(null);
         alert.setContentText(message);
         alert.showAndWait();
-    }
-
-    @FXML
-    private void afficherVueRapports(javafx.event.ActionEvent event) {
-        try {
-            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(
-                    javafx.scene.control.Alert.AlertType.INFORMATION);
-            alert.setTitle("Rapports");
-            alert.setHeaderText(null);
-            alert.setContentText("Ouverture de la vue des rapports.");
-            alert.showAndWait();
-        } catch (Exception e) {
-            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(
-                    javafx.scene.control.Alert.AlertType.ERROR);
-            alert.setTitle("Erreur");
-            alert.setHeaderText(null);
-            alert.setContentText("Impossible d'afficher les rapports : " + e.getMessage());
-            alert.showAndWait();
-        }
     }
 }
