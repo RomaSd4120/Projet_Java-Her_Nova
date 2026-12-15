@@ -40,10 +40,6 @@
                     onAction="#afficherVueSuivi"
                     style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
 
-            <Button fx:id="btnNavRapports" text="📊  Rapports" maxWidth="Infinity" alignment="CENTER_LEFT"
-                    onAction="#afficherVueRapports"
-                    style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
-
             <Region VBox.vgrow="ALWAYS"/>
 
             <Button text="←  Déconnexion" maxWidth="Infinity" alignment="CENTER_LEFT"
@@ -308,13 +304,62 @@
                 <VBox spacing="20.0">
                     <VBox spacing="4.0">
                         <Label text="Planning Saisonnier &amp; Rotation de la Main-d'œuvre"
-                            style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
-                        <Label text="Visualisation des missions actives et alertes de fin de mission pour redéploiement"
-                            style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
+                               style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                        <Label text="Visualisation des missions par mois, région et culture"
+                               style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
                     </VBox>
 
+                    <!-- Barre de filtres : mois, région, culture, export -->
+                    <HBox spacing="14.0" alignment="CENTER_LEFT">
+                        <HBox alignment="CENTER_LEFT" spacing="8.0"
+                              style="-fx-background-color: white; -fx-border-color: #E2E8F0; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 6 12;">
+                            <Label text="📅" style="-fx-font-size: 14px;"/>
+                            <Button text="‹" onAction="#planningMoisPrecedent"
+                                    style="-fx-background-color: transparent; -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #475569; -fx-cursor: hand; -fx-padding: 0 6;"/>
+                            <Label fx:id="lblMoisPlanning" text="Mois" minWidth="130.0" alignment="CENTER"
+                                   style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                            <Button text="›" onAction="#planningMoisSuivant"
+                                    style="-fx-background-color: transparent; -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #475569; -fx-cursor: hand; -fx-padding: 0 6;"/>
+                        </HBox>
+
+                        <Button text="Ce mois" onAction="#planningMoisCourant"
+                                style="-fx-background-color: #DBEAFE; -fx-text-fill: #2563EB; -fx-font-weight: bold; -fx-background-radius: 8; -fx-padding: 9 14; -fx-cursor: hand;"/>
+
+                        <HBox alignment="CENTER_LEFT" spacing="8.0"
+                              style="-fx-background-color: white; -fx-border-color: #E2E8F0; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 6 12;">
+                            <Label text="⌖ Région :" style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
+                            <ComboBox fx:id="cbPlanningRegion" prefWidth="210.0"/>
+                        </HBox>
+
+                        <HBox alignment="CENTER_LEFT" spacing="8.0"
+                              style="-fx-background-color: white; -fx-border-color: #E2E8F0; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 6 12;">
+                            <Label text="🌿 Cultures :" style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
+                            <ComboBox fx:id="cbPlanningCulture" prefWidth="230.0"/>
+                        </HBox>
+
+                        <Region HBox.hgrow="ALWAYS"/>
+
+                        <Button text="⤓ Exporter" onAction="#exporterPlanning"
+                                style="-fx-background-color: #1E293B; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-padding: 10 18; -fx-cursor: hand;"/>
+                    </HBox>
+
+                    <!-- Calendrier (diagramme de Gantt) -->
+                    <VBox style="-fx-background-color: white; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
+                        <HBox alignment="CENTER_LEFT" spacing="10.0" style="-fx-padding: 16 18;">
+                            <Label fx:id="lblTitreCalendrier" text="Vue Calendrier"
+                                   style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label text="Semaine :" style="-fx-font-size: 12px; -fx-text-fill: #94A3B8;"/>
+                            <HBox fx:id="boxSemaines" spacing="6.0" alignment="CENTER_LEFT"/>
+                        </HBox>
+                        <VBox fx:id="boxCalendrierPlanning" spacing="0"/>
+                    </VBox>
+
+                    <!-- Alertes de fin de mission / rotation -->
                     <VBox spacing="14.0" style="-fx-background-color: white; -fx-padding: 22; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
-                        <Label text=" Alertes de Fin de Mission &amp; Redéploiement" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                        <Label text="Alertes de Fin de Mission &amp; Redéploiement" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                        <Label text="Missions qui se terminent dans les 7 prochains jours : recommandez une rotation des ouvriers."
+                               style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
                         <VBox fx:id="boxAlertesRotation" spacing="12.0"/>
                     </VBox>
                 </VBox>
@@ -351,15 +396,6 @@
                             <VBox fx:id="vboxReponsesMissions" spacing="12.0"/>
                         </VBox>
                     </HBox>
-                </VBox>
-            </ScrollPane>
-
-            <!-- ================= VUE 5 : RAPPORTS ================= -->
-            <ScrollPane fx:id="vueRapports" visible="false" managed="false" fitToWidth="true">
-                <VBox spacing="18.0" style="-fx-padding: 25;">
-                    <Label text="Rapports dynamiques" style="-fx-font-size: 24px; -fx-font-weight: bold;"/>
-                    <Label text="Statistiques générales de la plateforme" style="-fx-font-size: 14px; -fx-text-fill: #64748B;"/>
-                    <VBox fx:id="vboxRapports" spacing="12.0"/>
                 </VBox>
             </ScrollPane>
 
