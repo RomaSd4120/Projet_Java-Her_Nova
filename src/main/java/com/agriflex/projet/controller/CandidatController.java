@@ -208,6 +208,9 @@ public class CandidatController {
 
         initialiserOndesSonores();
         configurerMenusContextuels();
+        configurerPageNotificationsPleineHauteur();
+        configurerCartesOffres();
+        placerDisponibiliteEnHaut();
         handleAfficherMissions();
     }
 
@@ -266,6 +269,7 @@ public class CandidatController {
             lblSousTitreHeader.setText("Consultez vos propositions de missions et gérez votre disponibilité");
         }
         if (btnNavNotifications != null) btnNavNotifications.getStyleClass().setAll("nav-btn");
+        chargerAffectations();
     }
 
     @FXML
@@ -293,8 +297,10 @@ public class CandidatController {
         setVisibleManaged(paneInfos, false);
         setVisibleManaged(paneMissions, false);
         setVisibleManaged(paneProfil, false);
+        setVisibleManaged(paneNotifications, false);
 
         if (btnNavContrats != null) btnNavContrats.getStyleClass().setAll("nav-btn-active");
+        if (btnNavNotifications != null) btnNavNotifications.getStyleClass().setAll("nav-btn");
         if (btnNavInfos != null) btnNavInfos.getStyleClass().setAll("nav-btn");
         btnNavMissions.getStyleClass().setAll("nav-btn");
         btnNavProfil.getStyleClass().setAll("nav-btn");
@@ -520,6 +526,20 @@ public class CandidatController {
         }
     }
 
+    /**
+     * Répartit les cartes à parts égales sur toute la largeur de la page :
+     * 2 colonnes, ou 3 colonnes si la fenêtre est large. S'adapte quand on redimensionne.
+     */
+    private void ajouterCarteEquilibree(FlowPane flow, VBox carte) {
+        carte.prefWidthProperty().bind(javafx.beans.binding.Bindings.createDoubleBinding(() -> {
+            double largeur = flow.getWidth() - flow.getInsets().getLeft() - flow.getInsets().getRight();
+            if (largeur <= 0) return 410.0;
+            int colonnes = largeur >= 1350 ? 3 : 2;
+            return Math.max(260.0, (largeur - flow.getHgap() * (colonnes - 1)) / colonnes - 1);
+        }, flow.widthProperty()));
+        flow.getChildren().add(carte);
+    }
+
     private void chargerDemandesConges() {
     if (travailleurActuel == null || flowCartesConges == null) return;
     flowCartesConges.getChildren().clear();
@@ -540,9 +560,7 @@ public class CandidatController {
                 String motif = rs.getString("motif") != null ? rs.getString("motif") : "Congé personnel";
                 String statut = rs.getString("statut") != null ? rs.getString("statut").toUpperCase() : "EN ATTENTE";
 
-                flowCartesConges.getChildren().add(
-                    creerCarteDemandeConge(idConge, dateDebut, dateFin, motif, statut)
-                );
+                ajouterCarteEquilibree(flowCartesConges, creerCarteDemandeConge(idConge, dateDebut, dateFin, motif, statut));
             }
         }
     } catch (Exception e) {
@@ -1167,9 +1185,255 @@ private void annulerDemandeConge(int idConge) {
 
     private void chargerAffectations() {
         if (travailleurActuel == null) return;
-        tableAffectations.setItems(FXCollections.observableArrayList(
-                affectationDAO.getByCandidat(travailleurActuel.getIdCandidat())
-        ));
+        List<Affectation> offres = affectationDAO.getByCandidat(travailleurActuel.getIdCandidat());
+        tableAffectations.setItems(FXCollections.observableArrayList(offres));
+        afficherCartesOffres(offres);
+    }
+
+    // ==================== OFFRES DE MISSION : AFFICHAGE EN CARTES ====================
+
+    private VBox boxCartesOffres;
+    private final Map<Integer, Map<String, String>> detailsMissionsCache = new HashMap<>();
+    private static final java.time.format.DateTimeFormatter FORMAT_DATE_OFFRE =
+            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /** Remplace le tableau des offres par une liste de cartes (le tableau reste en mémoire, caché). */
+    private void configurerCartesOffres() {
+        if (tableAffectations == null) return;
+        Node parent = tableAffectations.getParent();
+        if (!(parent instanceof VBox carte)) return;
+
+        int index = carte.getChildren().indexOf(tableAffectations);
+        boxCartesOffres = new VBox(14);
+        carte.getChildren().add(index, boxCartesOffres);
+
+        setVisibleManaged(tableAffectations, false);
+
+        // Les boutons Accepter / Refuser sont maintenant sur chaque carte : on cache les boutons globaux
+        int apres = carte.getChildren().indexOf(tableAffectations) + 1;
+        if (apres < carte.getChildren().size() && carte.getChildren().get(apres) instanceof HBox boutons) {
+            setVisibleManaged(boutons, false);
+        }
+
+        // Texte d'aide dans l'en-tête
+        if (!carte.getChildren().isEmpty() && carte.getChildren().get(0) instanceof HBox entete) {
+            for (Node n : entete.getChildren()) {
+                if (n instanceof Label lbl && lbl.getText() != null && lbl.getText().startsWith("Sélectionnez")) {
+                    lbl.setText("Acceptez ou refusez chaque offre");
+                }
+            }
+        }
+    }
+
+    /** La carte « Disponibilité et Région Actuelle » passe avant les offres de mission. */
+    private void placerDisponibiliteEnHaut() {
+        if (cbRegion == null || cbRegion.getParent() == null) return;
+        Node dispo = cbRegion.getParent().getParent();
+        if (dispo != null && dispo.getParent() instanceof VBox pane && pane.getChildren().contains(dispo)) {
+            pane.getChildren().remove(dispo);
+            pane.getChildren().add(0, dispo);
+        }
+    }
+
+    private void afficherCartesOffres(List<Affectation> offres) {
+        if (boxCartesOffres == null) return;
+        detailsMissionsCache.clear();
+        boxCartesOffres.getChildren().clear();
+
+        if (offres == null || offres.isEmpty()) {
+            Label vide = new Label("Aucune offre de mission reçue pour le moment.");
+            vide.setStyle("-fx-text-fill: #64748B; -fx-font-size: 13px; -fx-padding: 14 0;");
+            boxCartesOffres.getChildren().add(vide);
+            return;
+        }
+        for (Affectation a : offres) {
+            boxCartesOffres.getChildren().add(creerCarteOffre(a));
+        }
+    }
+
+    private Map<String, String> getDetailsMission(int idMission) {
+        if (detailsMissionsCache.containsKey(idMission)) return detailsMissionsCache.get(idMission);
+        Map<String, String> d = new HashMap<>();
+        Connection conn = Singleton.getConnection();
+        if (conn != null) {
+            try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM demande_personnel WHERE id_mission = ?")) {
+                ps.setInt(1, idMission);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        d.put("poste", rs.getString("poste"));
+                        d.put("description", rs.getString("description"));
+                        d.put("lieu", rs.getString("lieu"));
+                        d.put("competence", rs.getString("competence_requise"));
+                        d.put("effectif", String.valueOf(rs.getInt("nombre_travailleurs")));
+                        d.put("statut", rs.getString("statut"));
+                        d.put("debut", rs.getDate("date_debut") != null
+                                ? rs.getDate("date_debut").toLocalDate().format(FORMAT_DATE_OFFRE) : "");
+                        d.put("fin", rs.getDate("date_fin") != null
+                                ? rs.getDate("date_fin").toLocalDate().format(FORMAT_DATE_OFFRE) : "");
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        detailsMissionsCache.put(idMission, d);
+        return d;
+    }
+
+    private String valeurOu(String valeur, String parDefaut) {
+        return (valeur == null || valeur.isBlank()) ? parDefaut : valeur.trim();
+    }
+
+    private Label creerPuce(String texte, String fond, String couleurTexte) {
+        Label puce = new Label(texte);
+        puce.setStyle("-fx-background-color: " + fond + "; -fx-text-fill: " + couleurTexte + "; " +
+                      "-fx-font-size: 12px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-padding: 5 11;");
+        return puce;
+    }
+
+    private HBox creerCarteOffre(Affectation a) {
+        Map<String, String> m = getDetailsMission(a.getIdMission());
+        String poste = valeurOu(m.get("poste"), "Mission #" + a.getIdMission());
+        String description = valeurOu(m.get("description"), "Aucune description fournie pour cette mission.");
+        String lieu = valeurOu(m.get("lieu"), "Maroc");
+        String debut = m.get("debut");
+        String fin = m.get("fin");
+        String competences = m.get("competence");
+        String effectif = m.get("effectif");
+        String statutMission = m.get("statut") != null ? m.get("statut").toUpperCase() : "";
+
+        String s = a.getStatut() != null ? a.getStatut().trim().toLowerCase() : "";
+        boolean acceptee = s.startsWith("accept") || s.startsWith("confirm");
+        boolean refusee = s.startsWith("refus");
+        boolean annulee = statutMission.contains("ANNUL");
+        boolean terminee = statutMission.contains("TERMIN");
+        boolean fermee = annulee || terminee;
+
+        String accent, badgeTexte, badgeFond, badgeCouleur;
+        if (fermee) {
+            accent = "#94A3B8"; badgeFond = "#F1F5F9"; badgeCouleur = "#64748B";
+            badgeTexte = annulee ? "Mission annulée" : "Mission terminée";
+        } else if (acceptee) {
+            accent = "#10B981"; badgeFond = "#DCFCE7"; badgeCouleur = "#15803D"; badgeTexte = "✓ Acceptée";
+        } else if (refusee) {
+            accent = "#EF4444"; badgeFond = "#FEE2E2"; badgeCouleur = "#DC2626"; badgeTexte = "✕ Refusée";
+        } else {
+            accent = "#F59E0B"; badgeFond = "#FEF3C7"; badgeCouleur = "#B45309"; badgeTexte = "● En attente de votre réponse";
+        }
+
+        HBox carte = new HBox(18);
+        carte.setAlignment(Pos.CENTER_LEFT);
+        carte.setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 12; -fx-border-radius: 12; " +
+                       "-fx-border-color: #E5E7EB #E5E7EB #E5E7EB " + accent + "; -fx-border-width: 1 1 1 4; " +
+                       "-fx-padding: 16 18; -fx-effect: dropshadow(gaussian, rgba(15,23,42,0.07), 10, 0, 0, 2);");
+
+        // ---- Partie gauche : titre, description, puces, infos
+        VBox infos = new VBox(8);
+        HBox.setHgrow(infos, Priority.ALWAYS);
+
+        Label lblTitre = new Label(poste);
+        lblTitre.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0F172A;");
+
+        Label lblDescription = new Label(description);
+        lblDescription.setWrapText(true);
+        lblDescription.setStyle("-fx-font-size: 13px; -fx-text-fill: #64748B;");
+
+        FlowPane puces = new FlowPane(8, 8);
+        if (debut != null && !debut.isBlank()) {
+            puces.getChildren().add(creerPuce("📅 Du " + debut + " au " + fin, "#FEF3C7", "#B45309"));
+        }
+        puces.getChildren().add(creerPuce(" " + lieu, "#DBEAFE", "#1D4ED8"));
+        if (competences != null && !competences.isBlank()) {
+            for (String c : competences.split(",")) {
+                if (!c.isBlank()) puces.getChildren().add(creerPuce("🌱 " + c.trim(), "#DCFCE7", "#15803D"));
+            }
+        }
+        if (effectif != null && !effectif.equals("0")) {
+            puces.getChildren().add(creerPuce("👥 " + effectif + " ouvrier(s) recherché(s)", "#EDE9FE", "#6D28D9"));
+        }
+
+        String proposition = a.getDateProposition() != null
+                ? "Proposée le " + a.getDateProposition() : "Offre n° " + a.getIdAffectation();
+        Label lblMeta = new Label("🕒 " + proposition + "   •   Offre n° " + a.getIdAffectation());
+        lblMeta.setStyle("-fx-font-size: 12px; -fx-text-fill: #94A3B8;");
+
+        infos.getChildren().addAll(lblTitre, lblDescription, puces, lblMeta);
+
+        // ---- Partie droite : statut + boutons
+        VBox actions = new VBox(10);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        actions.setMinWidth(190);
+
+        boolean enAttente = !fermee && !acceptee && !refusee;
+
+        // Badge seulement si la mission est fermée ou si l'ouvrier n'a pas encore répondu
+        if (fermee || enAttente) {
+            Label badge = new Label(badgeTexte);
+            badge.setStyle("-fx-background-color: " + badgeFond + "; -fx-text-fill: " + badgeCouleur + "; " +
+                           "-fx-font-size: 12px; -fx-font-weight: bold; -fx-background-radius: 20; -fx-padding: 6 14;");
+            actions.getChildren().add(badge);
+        }
+
+        if (!fermee) {
+            String base = "-fx-font-weight: bold; -fx-font-size: 13px; -fx-background-radius: 8; -fx-padding: 9 18; -fx-cursor: hand; ";
+            String vertPlein = "-fx-background-color: #15803D; -fx-text-fill: white; " + base;
+            String vertContour = "-fx-background-color: #FFFFFF; -fx-text-fill: #15803D; -fx-border-color: #86EFAC; -fx-border-radius: 8; " + base;
+            String rougePlein = "-fx-background-color: #DC2626; -fx-text-fill: white; " + base;
+            String rougeContour = "-fx-background-color: #FFFFFF; -fx-text-fill: #DC2626; -fx-border-color: #FECACA; -fx-border-radius: 8; " + base;
+
+            Button btnAccepter = new Button(acceptee ? "✓ Acceptée" : "✓ Accepter");
+            btnAccepter.setMaxWidth(Double.MAX_VALUE);
+            btnAccepter.setStyle(refusee ? vertContour : vertPlein);
+            if (acceptee) btnAccepter.setTooltip(new Tooltip("Cliquez pour annuler votre réponse"));
+            btnAccepter.setOnAction(e -> {
+                if (acceptee) annulerReponseOffre(a, poste);
+                else repondreOffre(a, poste, true);
+            });
+
+            Button btnRefuser = new Button(refusee ? "✕ Refusée" : "✕ Refuser");
+            btnRefuser.setMaxWidth(Double.MAX_VALUE);
+            btnRefuser.setStyle(refusee ? rougePlein : rougeContour);
+            if (refusee) btnRefuser.setTooltip(new Tooltip("Cliquez pour annuler votre réponse"));
+            btnRefuser.setOnAction(e -> {
+                if (refusee) annulerReponseOffre(a, poste);
+                else repondreOffre(a, poste, false);
+            });
+
+            actions.getChildren().addAll(btnAccepter, btnRefuser);
+        }
+
+        carte.getChildren().addAll(infos, actions);
+        return carte;
+    }
+
+    /** Re-clic sur le choix actuel : l'offre revient « En attente » (Proposée). */
+    private void annulerReponseOffre(Affectation a, String poste) {
+        if (!confirmerAction("Annuler ma réponse",
+                "Voulez-vous annuler votre réponse pour la mission « " + poste + " » ? L'offre reviendra en attente.")) {
+            return;
+        }
+        if (affectationDAO.updateStatut(a.getIdAffectation(), "Proposée")) {
+            chargerAffectations();
+        } else {
+            afficherAlerte(Alert.AlertType.ERROR, "Erreur", "Impossible de mettre à jour le statut de la mission.");
+        }
+    }
+
+    private void repondreOffre(Affectation a, String poste, boolean accepter) {
+        String titre = accepter ? "Accepter la mission" : "Refuser la mission";
+        String message = accepter
+                ? "Confirmez-vous votre accord pour la mission « " + poste + " » ?"
+                : "Êtes-vous sûr de vouloir refuser la mission « " + poste + " » ?";
+        if (!confirmerAction(titre, message)) return;
+
+        if (affectationDAO.updateStatut(a.getIdAffectation(), accepter ? "Acceptée" : "Refusée")) {
+            chargerAffectations();
+            afficherAlerte(Alert.AlertType.INFORMATION,
+                    accepter ? "Mission acceptée" : "Mission refusée",
+                    accepter ? "Votre acceptation a bien été transmise à l'exploitation agricole !"
+                             : "L'offre a été marquée comme refusée.");
+        } else {
+            afficherAlerte(Alert.AlertType.ERROR, "Erreur", "Impossible de mettre à jour le statut de la mission.");
+        }
     }
 
     @FXML
@@ -1235,6 +1499,7 @@ private void annulerDemandeConge(int idConge) {
     @FXML
     public void handleAfficherNotifications() {
         setVisibleManaged(paneNotifications, true);
+        adapterHauteurNotifications();
         setVisibleManaged(paneInfos, false);
         setVisibleManaged(paneMissions, false);
         setVisibleManaged(paneProfil, false);
@@ -1250,6 +1515,42 @@ private void annulerDemandeConge(int idConge) {
             lblSousTitreHeader.setText("Consultez vos notifications, confirmations de congés et alertes");
         }
         chargerNotifications();
+    }
+
+    // ==================== PAGE NOTIFICATIONS : pleine hauteur + défilement ====================
+
+    private boolean hauteurNotificationsLiee = false;
+
+    /** Met la liste des notifications dans un ScrollPane interne : elle défile quand elle est pleine. */
+    private void configurerPageNotificationsPleineHauteur() {
+        if (flowCartesNotifications == null) return;
+        Node parent = flowCartesNotifications.getParent();
+        if (parent instanceof VBox carte) {
+            int index = carte.getChildren().indexOf(flowCartesNotifications);
+            carte.getChildren().remove(flowCartesNotifications);
+
+            ScrollPane defilement = new ScrollPane(flowCartesNotifications);
+            defilement.setFitToWidth(true);
+            defilement.setPrefViewportHeight(260);
+            defilement.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;");
+            VBox.setVgrow(defilement, Priority.ALWAYS);
+
+            carte.getChildren().add(index, defilement);
+            VBox.setVgrow(carte, Priority.ALWAYS);
+        }
+    }
+
+    /** La page Notifications occupe toute la hauteur visible (la carte s'étire jusqu'en bas). */
+    private void adapterHauteurNotifications() {
+        if (hauteurNotificationsLiee || paneNotifications == null) return;
+        Node n = paneNotifications.getParent();
+        while (n != null && !(n instanceof ScrollPane)) {
+            n = n.getParent();
+        }
+        if (n instanceof ScrollPane exterieur) {
+            paneNotifications.minHeightProperty().bind(exterieur.heightProperty().subtract(60));
+            hauteurNotificationsLiee = true;
+        }
     }
 
     @FXML
@@ -1280,9 +1581,7 @@ private void annulerDemandeConge(int idConge) {
                         String message = rs.getString("message") != null ? rs.getString("message") : "";
                         String statut = rs.getString("statut_envoi") != null ? rs.getString("statut_envoi").toUpperCase() : "NON LU";
 
-                        flowCartesNotifications.getChildren().add(
-                                creerCarteNotification(idNotif, canal, message, statut, dateStr)
-                        );
+                        ajouterCarteEquilibree(flowCartesNotifications, creerCarteNotification(idNotif, canal, message, statut, dateStr));
                     }
                 }
             } catch (Exception e) {
