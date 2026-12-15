@@ -36,6 +36,10 @@
                     onAction="#afficherVuePlanning"
                     style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
 
+            <Button fx:id="btnNavSuivi" text="🔔  Congés &amp; Réponses" maxWidth="Infinity" alignment="CENTER_LEFT"
+                    onAction="#afficherVueSuivi"
+                    style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
+
             <Button fx:id="btnNavRapports" text="📊  Rapports" maxWidth="Infinity" alignment="CENTER_LEFT"
                     onAction="#afficherVueRapports"
                     style="-fx-background-color: transparent; -fx-text-fill: #94A3B8; -fx-font-size: 13px; -fx-padding: 12 16; -fx-background-radius: 8; -fx-cursor: hand;"/>
@@ -100,8 +104,8 @@
                                 <Label text="Taux de Réaffectation" style="-fx-text-fill: #64748B; -fx-font-size: 12px;" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
                                 <Label text="↻" style="-fx-font-size: 16px; -fx-text-fill: #64748B;"/>
                             </HBox>
-                            <Label text="85%" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
-                            <Label text="↗ Rotation inter-régions" style="-fx-text-fill: #16A34A; -fx-font-size: 11px;"/>
+                            <Label fx:id="lblKpiReaffectation" text="0%" style="-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                            <Label fx:id="lblKpiReaffectationDetail" text="↗ Rotation inter-régions" style="-fx-text-fill: #16A34A; -fx-font-size: 11px;"/>
                         </VBox>
                     </HBox>
 
@@ -118,7 +122,7 @@
                         <VBox HBox.hgrow="ALWAYS" spacing="16.0"
                               style="-fx-background-color: white; -fx-background-radius: 14; -fx-border-color: #E2E8F0; -fx-border-radius: 14; -fx-padding: 22;">
                             <HBox alignment="CENTER_LEFT" spacing="10.0">
-                                <Label text="Demandes urgentes"
+                                <Label text="Missions &amp; demandes urgentes"
                                        style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
                                 <Region HBox.hgrow="ALWAYS"/>
                                 <Button text="+  Créer une mission &amp; Matching" onAction="#afficherVueDemandes"
@@ -150,7 +154,7 @@
                             <Label text="Poste / Type de tâche *" style="-fx-font-weight: bold; -fx-font-size: 12px;"/>
                             <TextField fx:id="txtPosteMission" promptText="Ex: Récolte de Tomates"/>
 
-                            <Label text="Compétence(s) requise(s) *" style="-fx-font-weight: bold; -fx-font-size: 12px;"/>
+                            <Label text="Compétence(s) requise(s) * — vous pouvez en choisir plusieurs" style="-fx-font-weight: bold; -fx-font-size: 12px;"/>
                             <ComboBox fx:id="cbCompetenceMission" maxWidth="Infinity" promptText="Choisir une compétence (répétez pour en ajouter)"/>
                             <FlowPane fx:id="flowCompetencesMission" hgap="8.0" vgap="8.0"/>
 
@@ -203,9 +207,9 @@
                             </ScrollPane>
 
                             <HBox alignment="CENTER_RIGHT" spacing="12.0">
-                                <Label text="Les candidats sélectionnés recevront l'alerte dans le tableau de missions ." HBox.hgrow="ALWAYS" maxWidth="Infinity"
+                                <Label text="Les candidats sélectionnés recevront l'alerte par SMS et WhatsApp." HBox.hgrow="ALWAYS" maxWidth="Infinity"
                                        style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
-                                <Button text="Valider &amp; Lancer la mission"
+                                <Button text="Valider &amp; Lancer l'Alerte SMS / WhatsApp"
                                         onAction="#handleProposerMissionSelection"
                                         style="-fx-background-color: #15803D; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 12 20; -fx-background-radius: 8; -fx-cursor: hand;"/>
                             </HBox>
@@ -313,6 +317,40 @@
                         <Label text=" Alertes de Fin de Mission &amp; Redéploiement" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
                         <VBox fx:id="boxAlertesRotation" spacing="12.0"/>
                     </VBox>
+                </VBox>
+            </ScrollPane>
+
+            <!-- ================= VUE : CONGÉS & RÉPONSES DES OUVRIERS ================= -->
+            <ScrollPane fx:id="vueSuivi" visible="false" managed="false" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: #F8FAFC;">
+                <VBox spacing="20.0">
+                    <VBox spacing="4.0">
+                        <Label text="Congés &amp; Réponses des ouvriers"
+                               style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                        <Label text="Traitez les demandes de congé et suivez les acceptations ou refus des propositions de mission"
+                               style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
+                    </VBox>
+
+                    <HBox spacing="22.0">
+                        <VBox spacing="14.0" HBox.hgrow="ALWAYS" prefWidth="500.0"
+                              style="-fx-background-color: white; -fx-padding: 22; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
+                            <HBox alignment="CENTER_LEFT">
+                                <Label text="🗓 Demandes de congé" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0F172A;" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                                <Label fx:id="lblNbConges" text="0 en attente"
+                                       style="-fx-background-color: #FEF3C7; -fx-text-fill: #B45309; -fx-font-weight: bold; -fx-font-size: 12px; -fx-padding: 5 12; -fx-background-radius: 20;"/>
+                            </HBox>
+                            <VBox fx:id="vboxConges" spacing="12.0"/>
+                        </VBox>
+
+                        <VBox spacing="14.0" HBox.hgrow="ALWAYS" prefWidth="500.0"
+                              style="-fx-background-color: white; -fx-padding: 22; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
+                            <HBox alignment="CENTER_LEFT">
+                                <Label text="✅ Réponses aux missions" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0F172A;" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                                <Label fx:id="lblNbReponses" text="0 acceptée(s) • 0 refus"
+                                       style="-fx-background-color: #DCFCE7; -fx-text-fill: #15803D; -fx-font-weight: bold; -fx-font-size: 12px; -fx-padding: 5 12; -fx-background-radius: 20;"/>
+                            </HBox>
+                            <VBox fx:id="vboxReponsesMissions" spacing="12.0"/>
+                        </VBox>
+                    </HBox>
                 </VBox>
             </ScrollPane>
 
