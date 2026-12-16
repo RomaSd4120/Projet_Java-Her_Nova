@@ -74,6 +74,7 @@ public class MissionController {
 
     // Page Planning (calendrier)
     @FXML private Label lblMoisPlanning, lblTitreCalendrier;
+    @FXML private ComboBox<Integer> cbPlanningAnnee;
     @FXML private ComboBox<String> cbPlanningRegion, cbPlanningCulture;
     @FXML private HBox boxSemaines;
     @FXML private VBox boxCalendrierPlanning;
@@ -485,36 +486,40 @@ public class MissionController {
             }
         }
         if (cbRegionMission != null) {
-            // Les 12 régions du Maroc + les régions déjà présentes dans la base (sans doublons)
-            String[] regionsMaroc = {
-                    "Tanger-Tétouan-Al Hoceïma",
-                    "L'Oriental",
-                    "Fès-Meknès",
-                    "Rabat-Salé-Kénitra",
-                    "Béni Mellal-Khénifra",
-                    "Casablanca-Settat",
-                    "Marrakech-Safi",
-                    "Drâa-Tafilalet",
-                    "Souss-Massa",
-                    "Guelmim-Oued Noun",
-                    "Laâyoune-Sakia El Hamra",
-                    "Dakhla-Oued Ed-Dahab"
-            };
-            java.util.Set<String> deja = new java.util.HashSet<>();
-            ObservableList<String> regions = FXCollections.observableArrayList();
-            for (String r : regionsMaroc) {
-                if (deja.add(cleCompetence(r))) regions.add(r);
-            }
-            try {
-                for (com.agriflex.projet.model.Region r : regionDAO.findAll()) {
-                    String nom = r.getNomRegion();
-                    if (nom != null && !nom.isBlank() && deja.add(cleCompetence(nom))) {
-                        regions.add(nom.trim());
-                    }
-                }
-            } catch (Exception ignored) {}
-            cbRegionMission.setItems(regions);
+            cbRegionMission.setItems(recupererToutesLesRegions());
         }
+    }
+
+    /** Retourne les 12 régions du Maroc + toutes les régions présentes en base (sans doublons). */
+    private ObservableList<String> recupererToutesLesRegions() {
+        String[] regionsMaroc = {
+                "Tanger-Tétouan-Al Hoceïma",
+                "L'Oriental",
+                "Fès-Meknès",
+                "Rabat-Salé-Kénitra",
+                "Béni Mellal-Khénifra",
+                "Casablanca-Settat",
+                "Marrakech-Safi",
+                "Drâa-Tafilalet",
+                "Souss-Massa",
+                "Guelmim-Oued Noun",
+                "Laâyoune-Sakia El Hamra",
+                "Dakhla-Oued Ed-Dahab"
+        };
+        java.util.Set<String> deja = new java.util.HashSet<>();
+        ObservableList<String> regions = FXCollections.observableArrayList();
+        for (String r : regionsMaroc) {
+            if (deja.add(cleCompetence(r))) regions.add(r);
+        }
+        try {
+            for (com.agriflex.projet.model.Region r : regionDAO.findAll()) {
+                String nom = r.getNomRegion();
+                if (nom != null && !nom.isBlank() && deja.add(cleCompetence(nom))) {
+                    regions.add(nom.trim());
+                }
+            }
+        } catch (Exception ignored) {}
+        return regions;
     }
 
     // =========================================================================
@@ -562,29 +567,53 @@ public class MissionController {
         }
     }
 
-    /** Charge toutes les compétences depuis la table competence. */
-    private void chargerCompetencesDepuisDB() {
-        if (cbCompetenceMission == null) return;
+    /** Retourne toutes les tâches / compétences (catalogue + celles saisies par les ouvriers + celles des missions). */
+    private ObservableList<String> recupererToutesLesCompetences() {
         ObservableList<String> liste = FXCollections.observableArrayList();
         java.util.Set<String> vus = new java.util.HashSet<>();
-        String sql = "SELECT nom_competence FROM catalogue_competence " +
-                     "UNION " +
-                     "SELECT DISTINCT nom_competence FROM competence WHERE nom_competence IS NOT NULL " +
-                     "ORDER BY nom_competence";
-        try (Connection conn = Singleton.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                String propre = nettoyerNomCompetence(rs.getString("nom_competence"));
-                if (propre != null && vus.add(cleCompetence(propre))) {
-                    liste.add(propre);
+
+        String[] requetes = {
+                "SELECT nom_competence FROM catalogue_competence WHERE nom_competence IS NOT NULL",
+                "SELECT DISTINCT nom_competence FROM competence WHERE nom_competence IS NOT NULL"
+        };
+        try (Connection conn = Singleton.getConnection()) {
+            if (conn != null) {
+                for (String sql : requetes) {
+                    try (PreparedStatement ps = conn.prepareStatement(sql);
+                         ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            String propre = nettoyerNomCompetence(rs.getString(1));
+                            if (propre != null && vus.add(cleCompetence(propre))) {
+                                liste.add(propre);
+                            }
+                        }
+                    } catch (Exception ignored) {}
                 }
+                // Ajout également des tâches issues des missions existantes (séparées par virgule)
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT DISTINCT competence_requise FROM demande_personnel WHERE competence_requise IS NOT NULL");
+                     ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        for (String comp : MatchingService.decouperCompetences(rs.getString(1))) {
+                            String propre = nettoyerNomCompetence(comp);
+                            if (propre != null && vus.add(cleCompetence(propre))) {
+                                liste.add(propre);
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {}
             }
         } catch (Exception e) {
             System.err.println("Erreur chargement compétences : " + e.getMessage());
         }
         liste.sort(String::compareToIgnoreCase);
-        cbCompetenceMission.setItems(liste);
+        return liste;
+    }
+
+    /** Charge toutes les compétences depuis la base de données. */
+    private void chargerCompetencesDepuisDB() {
+        if (cbCompetenceMission == null) return;
+        cbCompetenceMission.setItems(recupererToutesLesCompetences());
     }
 
     /** Enlève les emojis/symboles au début, remplace "&" par "et", normalise les espaces. */
@@ -1549,6 +1578,23 @@ public class MissionController {
 
     private void configurerPlanning() {
         construireBoutonsSemaines();
+        if (cbPlanningAnnee != null) {
+            int anneeCourante = LocalDate.now().getYear();
+            ObservableList<Integer> annees = FXCollections.observableArrayList();
+            for (int a = anneeCourante - 2; a <= anneeCourante + 8; a++) {
+                annees.add(a);
+            }
+            cbPlanningAnnee.setItems(annees);
+            cbPlanningAnnee.setValue(moisPlanning.getYear());
+            cbPlanningAnnee.valueProperty().addListener((o, a, nouvelleAnnee) -> {
+                if (!planningEnChargement && nouvelleAnnee != null && nouvelleAnnee != moisPlanning.getYear()) {
+                    moisPlanning = java.time.YearMonth.of(nouvelleAnnee, moisPlanning.getMonthValue());
+                    semainePlanning = 0;
+                    construireBoutonsSemaines();
+                    dessinerPlanning();
+                }
+            });
+        }
         if (cbPlanningRegion != null) {
             cbPlanningRegion.valueProperty().addListener((o, a, b) -> { if (!planningEnChargement) dessinerPlanning(); });
         }
@@ -1626,7 +1672,7 @@ public class MissionController {
         }
     }
 
-    /** Remplit les listes Région / Culture à partir des missions existantes. */
+    /** Remplit les listes Région (toutes les régions) et Culture (toutes les tâches y compris celles saisies par les ouvriers). */
     private void initialiserFiltresPlanning() {
         if (cbPlanningRegion == null || cbPlanningCulture == null) return;
 
@@ -1634,14 +1680,21 @@ public class MissionController {
         String cultureChoisie = cbPlanningCulture.getValue();
 
         java.util.TreeSet<String> regions = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        regions.addAll(recupererToutesLesRegions());
+
         java.util.TreeSet<String> cultures = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        cultures.addAll(recupererToutesLesCompetences());
+
         try (Connection conn = Singleton.getConnection();
              PreparedStatement ps = conn.prepareStatement("SELECT DISTINCT lieu, competence_requise FROM demande_personnel");
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 String lieu = rs.getString("lieu");
                 if (lieu != null && !lieu.isBlank()) regions.add(lieu.trim());
-                cultures.addAll(MatchingService.decouperCompetences(rs.getString("competence_requise")));
+                for (String comp : MatchingService.decouperCompetences(rs.getString("competence_requise"))) {
+                    String propre = nettoyerNomCompetence(comp);
+                    if (propre != null) cultures.add(propre);
+                }
             }
         } catch (Exception e) {
             System.err.println("Erreur filtres planning : " + e.getMessage());
@@ -1705,10 +1758,20 @@ public class MissionController {
         boxCalendrierPlanning.getChildren().clear();
         lignesPlanningAffichees.clear();
 
-        String nomMois = moisPlanning.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.FRENCH);
-        nomMois = nomMois.substring(0, 1).toUpperCase() + nomMois.substring(1) + " " + moisPlanning.getYear();
-        if (lblMoisPlanning != null) lblMoisPlanning.setText(nomMois);
-        if (lblTitreCalendrier != null) lblTitreCalendrier.setText("Vue Calendrier — " + nomMois);
+        String nomMoisSeul = moisPlanning.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.FRENCH);
+        nomMoisSeul = nomMoisSeul.substring(0, 1).toUpperCase() + nomMoisSeul.substring(1);
+        String nomMoisComplet = nomMoisSeul + " " + moisPlanning.getYear();
+        if (lblMoisPlanning != null) lblMoisPlanning.setText(nomMoisSeul);
+        if (cbPlanningAnnee != null) {
+            planningEnChargement = true;
+            if (!cbPlanningAnnee.getItems().contains(moisPlanning.getYear())) {
+                cbPlanningAnnee.getItems().add(moisPlanning.getYear());
+                FXCollections.sort(cbPlanningAnnee.getItems());
+            }
+            cbPlanningAnnee.setValue(moisPlanning.getYear());
+            planningEnChargement = false;
+        }
+        if (lblTitreCalendrier != null) lblTitreCalendrier.setText("Vue Calendrier — " + nomMoisComplet);
 
         int joursMois = moisPlanning.lengthOfMonth();
         int premier = 1;
@@ -1726,7 +1789,7 @@ public class MissionController {
         // ----- En-tête : numéros des jours
         HBox entete = new HBox();
         entete.setAlignment(Pos.CENTER_LEFT);
-        entete.setStyle("-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-width: 1 0 1 0; -fx-padding: 10 0;");
+        entete.setStyle("-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-width: 1 0 1 0; -fx-padding: 12 0;");
         Label colGauche = new Label("RÉGION / MISSION");
         colGauche.setMinWidth(210);
         colGauche.setPrefWidth(210);
@@ -1807,11 +1870,13 @@ public class MissionController {
 
         if (nbLignes == 0) {
             Label vide = new Label("Aucune mission planifiée sur cette période.");
-            vide.setStyle("-fx-text-fill: #64748B; -fx-font-size: 13px; -fx-padding: 26 18;");
+            vide.setStyle("-fx-text-fill: #64748B; -fx-font-size: 13px; -fx-padding: 40 18;");
             boxCalendrierPlanning.getChildren().add(vide);
         }
 
-        boxCalendrierPlanning.getChildren().add(creerLegendePlanning());
+        Region espaceSouple = new Region();
+        VBox.setVgrow(espaceSouple, Priority.ALWAYS);
+        boxCalendrierPlanning.getChildren().addAll(espaceSouple, creerLegendePlanning());
     }
 
     private HBox creerLignePlanning(DemandePersonnel d, int pj, int nbCols,
@@ -1829,10 +1894,10 @@ public class MissionController {
 
         HBox ligne = new HBox();
         ligne.setAlignment(Pos.CENTER_LEFT);
-        ligne.setMinHeight(60);
+        ligne.setMinHeight(72);
         ligne.setStyle("-fx-background-color: white; -fx-border-color: #E2E8F0; -fx-border-width: 0 0 1 0;");
 
-        VBox gauche = new VBox(3);
+        VBox gauche = new VBox(4);
         gauche.setAlignment(Pos.CENTER_LEFT);
         gauche.setMinWidth(210);
         gauche.setPrefWidth(210);
@@ -1842,7 +1907,7 @@ public class MissionController {
         lblLieu.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #0F172A;");
         Label lblPoste = new Label(d.getPoste() != null ? d.getPoste() : "Mission");
         lblPoste.setMaxWidth(190);
-        lblPoste.setStyle("-fx-font-size: 11px; -fx-text-fill: #64748B;");
+        lblPoste.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #64748B;");
         gauche.getChildren().addAll(lblLieu, lblPoste);
 
         GridPane grille = creerGrilleJours(nbCols);
@@ -1864,8 +1929,8 @@ public class MissionController {
         Label barre = new Label(texte);
         barre.setMaxWidth(Double.MAX_VALUE);
         barre.setMinWidth(0);
-        barre.setStyle("-fx-background-color: " + couleur + "; -fx-text-fill: white; -fx-font-size: 11px; " +
-                       "-fx-font-weight: bold; -fx-background-radius: 6; -fx-padding: 8 10;");
+        barre.setStyle("-fx-background-color: " + couleur + "; -fx-text-fill: white; -fx-font-size: 11.5px; " +
+                       "-fx-font-weight: bold; -fx-background-radius: 6; -fx-padding: 10 12;");
         GridPane.setMargin(barre, new Insets(0, 1, 0, 1));
         GridPane.setFillWidth(barre, true);
         barre.setTooltip(new Tooltip(
@@ -1890,7 +1955,7 @@ public class MissionController {
     private HBox creerLegendePlanning() {
         HBox legende = new HBox(20);
         legende.setAlignment(Pos.CENTER_LEFT);
-        legende.setStyle("-fx-background-color: white; -fx-padding: 14 18;");
+        legende.setStyle("-fx-background-color: white; -fx-border-color: #E2E8F0; -fx-border-width: 1 0 0 0; -fx-padding: 16 18;");
         Label titre = new Label("Légende :");
         titre.setStyle("-fx-font-size: 12px; -fx-text-fill: #94A3B8;");
         legende.getChildren().add(titre);
