@@ -77,7 +77,7 @@ public class MissionController {
     @FXML private ComboBox<Integer> cbPlanningAnnee;
     @FXML private ComboBox<String> cbPlanningRegion, cbPlanningCulture;
     @FXML private HBox boxSemaines;
-    @FXML private VBox boxCalendrierPlanning;
+    @FXML private VBox carteCalendrier, boxCalendrierPlanning;
 
 
     // KPI & Dashboard (Cartes Demandes Urgentes)
@@ -165,7 +165,6 @@ public class MissionController {
     public void handleCreerDemandeEtMatching() {
         String poste = txtPosteMission.getText().trim();
 
-        // ComboBox éditable : on lit le texte tapé dans l'éditeur (nouvelle compétence possible)
         // Compétences choisies (chips) + éventuel texte tapé non encore validé
         List<String> competencesChoisies = new ArrayList<>(competencesMissionChoisies);
         String saisie = (cbCompetenceMission.isEditable() && cbCompetenceMission.getEditor() != null)
@@ -260,34 +259,81 @@ public class MissionController {
             lblSousTitreMatching.setText("Mission : " + demande.getPoste() + " • " + demande.getLieu() + " (" + demande.getCompetenceRequise() + ")");
         }
 
-        List<Travailleur> resultats = new ArrayList<>();
-        try {
-            List<Travailleur> depuisService = matchingService.trouverTravailleursCompatibles(demande);
-            if (depuisService != null) resultats.addAll(depuisService);
-        } catch (Exception ignored) {}
+        if (mapNomsRegions.isEmpty()) {
+            for (com.agriflex.projet.model.Region r : regionDAO.findAll()) {
+                mapNomsRegions.put(r.getIdRegion(), r.getNomRegion());
+            }
+        }
 
         List<String> requises = MatchingService.decouperCompetences(demande.getCompetenceRequise());
+        java.util.Set<Integer> exclusPourCetteMission = getCandidatsDejaTraitesPourMission(demande.getIdMission());
+        java.util.Set<Integer> occupesMemePeriode = getCandidatsOccupesMemePeriode(demande);
 
-        // Fallback souple si MatchingService renvoie vide : même région OU au moins une compétence commune
-        if (resultats.isEmpty()) {
-            if (mapNomsRegions.isEmpty()) {
-                for (com.agriflex.projet.model.Region r : regionDAO.findAll()) {
-                    mapNomsRegions.put(r.getIdRegion(), r.getNomRegion());
-                }
-            }
-            for (Travailleur t : matchingService.rechercherTravailleurs(null)) {
-                String d = t.getDisponibilite() != null ? t.getDisponibilite().trim() : "";
-                boolean dispo = "1".equals(d) || "DISPONIBLE".equalsIgnoreCase(d) || "TRUE".equalsIgnoreCase(d);
-                boolean memeRegion = t.getIdRegion() != null && demande.getLieu() != null
-                        && demande.getLieu().equalsIgnoreCase(mapNomsRegions.get(t.getIdRegion()));
-                boolean competent = !matchingService.competencesCommunes(t, requises).isEmpty();
-                if (dispo && (memeRegion || competent)) {
-                    resultats.add(t);
-                }
+        List<Travailleur> resultats = new ArrayList<>();
+        // On parcourt TOUS les ouvriers de la base (anciens + nouveaux inscrits)
+        for (Travailleur t : matchingService.rechercherTravailleurs(null)) {
+            if (exclusPourCetteMission.contains(t.getIdCandidat())) continue;
+            if (occupesMemePeriode.contains(t.getIdCandidat())) continue;
+
+            String d = t.getDisponibilite() != null ? t.getDisponibilite().trim() : "";
+            boolean dispo = "1".equals(d) || "DISPONIBLE".equalsIgnoreCase(d) || "TRUE".equalsIgnoreCase(d);
+            if (!dispo) continue;
+
+            boolean memeRegion = t.getIdRegion() != null && demande.getLieu() != null
+                    && demande.getLieu().equalsIgnoreCase(mapNomsRegions.get(t.getIdRegion()));
+            boolean competent = !matchingService.competencesCommunes(t, requises).isEmpty();
+
+            if (competent || memeRegion) {
+                resultats.add(t);
             }
         }
 
         afficherCartesMatching(resultats, requises);
+    }
+
+    /** Retourne les id_candidat ayant déjà refusé, accepté ou reçu une proposition pour cette mission précise. */
+    private java.util.Set<Integer> getCandidatsDejaTraitesPourMission(int idMission) {
+        java.util.Set<Integer> ids = new java.util.HashSet<>();
+        if (idMission <= 0) return ids;
+        String sql = "SELECT DISTINCT id_candidat FROM affectation WHERE id_mission = ?";
+        try (Connection conn = Singleton.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, idMission);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ids.add(rs.getInt("id_candidat"));
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Erreur filtrage affectations mission : " + e.getMessage());
+        }
+        return ids;
+    }
+
+    /** Retourne les ouvriers qui ont déjà une mission ACCEPTÉE qui chevauche exactement les dates de cette mission. */
+    private java.util.Set<Integer> getCandidatsOccupesMemePeriode(DemandePersonnel demande) {
+        java.util.Set<Integer> ids = new java.util.HashSet<>();
+        if (demande.getDateDebut() == null || demande.getDateFin() == null) return ids;
+        String sql = "SELECT DISTINCT a.id_candidat FROM affectation a " +
+                     "JOIN demande_personnel dp ON dp.id_mission = a.id_mission " +
+                     "WHERE LOWER(TRIM(a.statut)) IN ('acceptée', 'acceptee', 'confirmée', 'confirmee', 'en_cours', 'en cours') " +
+                     "AND COALESCE(UPPER(TRIM(dp.statut)), '') NOT IN ('ANNULEE', 'TERMINEE') " +
+                     "AND dp.id_mission <> ? " +
+                     "AND dp.date_debut <= ? AND dp.date_fin >= ?";
+        try (Connection conn = Singleton.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, demande.getIdMission());
+            ps.setDate(2, Date.valueOf(demande.getDateFin()));
+            ps.setDate(3, Date.valueOf(demande.getDateDebut()));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ids.add(rs.getInt("id_candidat"));
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Erreur vérification chevauchement dates : " + e.getMessage());
+        }
+        return ids;
     }
 
     private void afficherCartesMatching(List<Travailleur> profils, List<String> requises) {
@@ -455,6 +501,7 @@ public class MissionController {
         }
 
         if (envoyes > 0) {
+            afficherTravailleursCompatibles(missionSelectionnee);
             afficherAlerte(Alert.AlertType.INFORMATION, "Alerte SMS / WhatsApp envoyée",
                     "✅ L'alerte a été transmise avec succès à " + envoyes
                     + " candidat(s) sélectionné(s) via SMS, WhatsApp et leur espace AgriFlex !");
@@ -1874,9 +1921,16 @@ public class MissionController {
             boxCalendrierPlanning.getChildren().add(vide);
         }
 
-        Region espaceSouple = new Region();
-        VBox.setVgrow(espaceSouple, Priority.ALWAYS);
-        boxCalendrierPlanning.getChildren().addAll(espaceSouple, creerLegendePlanning());
+        if (carteCalendrier != null) {
+            carteCalendrier.getChildren().removeIf(n -> "legendePlanningFixe".equals(n.getId()));
+            HBox legende = creerLegendePlanning();
+            legende.setId("legendePlanningFixe");
+            carteCalendrier.getChildren().add(legende);
+        } else {
+            Region espaceSouple = new Region();
+            VBox.setVgrow(espaceSouple, Priority.ALWAYS);
+            boxCalendrierPlanning.getChildren().addAll(espaceSouple, creerLegendePlanning());
+        }
     }
 
     private HBox creerLignePlanning(DemandePersonnel d, int pj, int nbCols,
@@ -1953,29 +2007,30 @@ public class MissionController {
     }
 
     private HBox creerLegendePlanning() {
-        HBox legende = new HBox(20);
+        HBox legende = new HBox(24);
         legende.setAlignment(Pos.CENTER_LEFT);
-        legende.setStyle("-fx-background-color: white; -fx-border-color: #E2E8F0; -fx-border-width: 1 0 0 0; -fx-padding: 16 18;");
+        legende.setStyle("-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-width: 1 0 0 0; -fx-background-radius: 0 0 12 12; -fx-padding: 14 20;");
         Label titre = new Label("Légende :");
-        titre.setStyle("-fx-font-size: 12px; -fx-text-fill: #94A3B8;");
+        titre.setStyle("-fx-font-size: 12.5px; -fx-text-fill: #64748B;");
         legende.getChildren().add(titre);
 
         String[][] elements = {
-                {COULEUR_EN_COURS, "Mission en cours"},
-                {COULEUR_A_VENIR, "À venir"},
-                {COULEUR_URGENT, "Démarre bientôt (urgent)"},
-                {COULEUR_TERMINEE, "Terminée"}
+                {"#10B981", "Récolte active"},
+                {"#3B82F6", "Mission en cours"},
+                {"#F59E0B", "Rotation sortante"},
+                {"#8B5CF6", "Préparation"},
+                {"#64748B", "Maraîchage"}
         };
         for (String[] el : elements) {
-            HBox item = new HBox(6);
+            HBox item = new HBox(8);
             item.setAlignment(Pos.CENTER_LEFT);
             Region carre = new Region();
-            carre.setMinSize(11, 11);
-            carre.setPrefSize(11, 11);
-            carre.setMaxSize(11, 11);
-            carre.setStyle("-fx-background-color: " + el[0] + "; -fx-background-radius: 3;");
+            carre.setMinSize(14, 14);
+            carre.setPrefSize(14, 14);
+            carre.setMaxSize(14, 14);
+            carre.setStyle("-fx-background-color: " + el[0] + "; -fx-background-radius: 4;");
             Label txt = new Label(el[1]);
-            txt.setStyle("-fx-font-size: 12px; -fx-text-fill: #475569;");
+            txt.setStyle("-fx-font-size: 12.5px; -fx-text-fill: #334155;");
             item.getChildren().addAll(carre, txt);
             legende.getChildren().add(item);
         }

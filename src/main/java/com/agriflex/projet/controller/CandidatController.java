@@ -113,6 +113,8 @@ public class CandidatController {
 
     // Éléments FXML ajoutés pour le design WhatsApp
     @FXML private Button btnSupprimerAudio;
+    @FXML private Button btnEnvoyerAudio;
+    @FXML private Label lblBadgeVocalEnvoye;
     @FXML private HBox boxTimerAudio;
     @FXML private Circle dotEnregistrement;
     @FXML private Label lblTimerAudio;
@@ -1012,6 +1014,8 @@ private void annulerDemandeConge(int idConge) {
             if (lblTimerAudio != null) lblTimerAudio.setText("0:00");
             setVisibleManaged(lblStatutAudio, false);
             setVisibleManaged(btnEcouterAudio, false);
+            setVisibleManaged(btnEnvoyerAudio, false);
+            setVisibleManaged(lblBadgeVocalEnvoye, false);
             setVisibleManaged(btnEnregistrerAudio, false);
 
             setVisibleManaged(btnSupprimerAudio, true);
@@ -1037,7 +1041,29 @@ private void annulerDemandeConge(int idConge) {
         audioService.arreterEnregistrement();
         arreterAnimationsAudio();
         sauvegarderCheminAudioEnBase(cheminFichierAudio);
-        afficherModeAudioEnregistre("Note vocale enregistrée avec succès ✅");
+        afficherModeAudioEnregistre("Note vocale prête à être envoyée");
+        if (lblBadgeVocalEnvoye != null) {
+            lblBadgeVocalEnvoye.setText("● Prêt à envoyer");
+            lblBadgeVocalEnvoye.setStyle("-fx-background-color: #FEF3C7; -fx-text-fill: #B45309; -fx-font-weight: bold; -fx-font-size: 12px; -fx-background-radius: 20; -fx-padding: 4 12;");
+            setVisibleManaged(lblBadgeVocalEnvoye, true);
+        }
+    }
+
+    @FXML
+    private void handleEnvoyerAudio() {
+        if (cheminFichierAudio == null || !new File(cheminFichierAudio).exists()) {
+            afficherAlerte(Alert.AlertType.WARNING, "Audio introuvable",
+                    "Veuillez d'abord enregistrer votre message vocal.");
+            return;
+        }
+        sauvegarderCheminAudioEnBase(cheminFichierAudio);
+        if (lblBadgeVocalEnvoye != null) {
+            lblBadgeVocalEnvoye.setText("✓ Envoyé aux recruteurs");
+            lblBadgeVocalEnvoye.setStyle("-fx-background-color: #DCFCE7; -fx-text-fill: #15803D; -fx-font-weight: bold; -fx-font-size: 12px; -fx-background-radius: 20; -fx-padding: 4 12;");
+            setVisibleManaged(lblBadgeVocalEnvoye, true);
+        }
+        afficherAlerte(Alert.AlertType.INFORMATION, "Profil vocal envoyé",
+                "Votre message vocal a bien été enregistré et transmis aux recruteurs !");
     }
 
     @FXML
@@ -1087,6 +1113,8 @@ private void annulerDemandeConge(int idConge) {
         setVisibleManaged(boxTimerAudio, false);
         setVisibleManaged(boxWaveform, false);
         setVisibleManaged(btnEcouterAudio, false);
+        setVisibleManaged(btnEnvoyerAudio, false);
+        setVisibleManaged(lblBadgeVocalEnvoye, false);
         setVisibleManaged(btnArreterAudio, false);
 
         if (lblStatutAudio != null) {
@@ -1106,6 +1134,19 @@ private void annulerDemandeConge(int idConge) {
             dotEnregistrement.setVisible(true);
             dotEnregistrement.setFill(Color.web("#16A34A"));
         }
+        if (lblTimerAudio != null && cheminFichierAudio != null) {
+            File f = new File(cheminFichierAudio);
+            if (f.exists() && secondesAudio == 0) {
+                try (javax.sound.sampled.AudioInputStream ais = javax.sound.sampled.AudioSystem.getAudioInputStream(f)) {
+                    long frames = ais.getFrameLength();
+                    float frameRate = ais.getFormat().getFrameRate();
+                    if (frameRate > 0 && frames > 0) {
+                        int sec = Math.max(1, Math.round(frames / frameRate));
+                        lblTimerAudio.setText(String.format("%d:%02d", sec / 60, sec % 60));
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
         if (boxWaveform != null) {
             for (Node n : boxWaveform.getChildren()) {
                 if (n instanceof Rectangle r) {
@@ -1119,7 +1160,14 @@ private void annulerDemandeConge(int idConge) {
         setVisibleManaged(boxTimerAudio, true);
         setVisibleManaged(boxWaveform, true);
         setVisibleManaged(btnEcouterAudio, true);
+        setVisibleManaged(btnEnvoyerAudio, true);
         setVisibleManaged(btnSupprimerAudio, true);
+
+        if (lblBadgeVocalEnvoye != null) {
+            lblBadgeVocalEnvoye.setText("✓ Envoyé aux recruteurs");
+            lblBadgeVocalEnvoye.setStyle("-fx-background-color: #DCFCE7; -fx-text-fill: #15803D; -fx-font-weight: bold; -fx-font-size: 12px; -fx-background-radius: 20; -fx-padding: 4 12;");
+            setVisibleManaged(lblBadgeVocalEnvoye, true);
+        }
 
         if (btnEnregistrerAudio != null) {
             btnEnregistrerAudio.setText("🎙 Refaire");
