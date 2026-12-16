@@ -300,8 +300,8 @@
             </ScrollPane>
 
             <!-- ================= VUE 4 : PLANNING & ROTATION ================= -->
-            <ScrollPane fx:id="vuePlanning" visible="false" managed="false" fitToWidth="true" style="-fx-background-color: transparent; -fx-background: #F8FAFC;">
-                <VBox spacing="20.0">
+            <ScrollPane fx:id="vuePlanning" visible="false" managed="false" fitToWidth="true" fitToHeight="true" style="-fx-background-color: transparent; -fx-background: #F8FAFC;">
+                <VBox spacing="20.0" style="-fx-padding: 0 0 12 0;">
                     <VBox spacing="4.0">
                         <Label text="Planning Saisonnier &amp; Rotation de la Main-d'œuvre"
                                style="-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
@@ -309,15 +309,17 @@
                                style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
                     </VBox>
 
-                    <!-- Barre de filtres : mois, région, culture, export -->
-                    <HBox spacing="14.0" alignment="CENTER_LEFT">
-                        <HBox alignment="CENTER_LEFT" spacing="8.0"
+                    <!-- Barre de filtres : mois, année, région, culture, export -->
+                    <HBox spacing="12.0" alignment="CENTER_LEFT">
+                        <HBox alignment="CENTER_LEFT" spacing="6.0"
                               style="-fx-background-color: white; -fx-border-color: #E2E8F0; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 6 12;">
                             <Label text="📅" style="-fx-font-size: 14px;"/>
                             <Button text="‹" onAction="#planningMoisPrecedent"
                                     style="-fx-background-color: transparent; -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #475569; -fx-cursor: hand; -fx-padding: 0 6;"/>
-                            <Label fx:id="lblMoisPlanning" text="Mois" minWidth="130.0" alignment="CENTER"
+                            <Label fx:id="lblMoisPlanning" text="Mois" minWidth="95.0" alignment="CENTER"
                                    style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
+                            <ComboBox fx:id="cbPlanningAnnee" prefWidth="88.0"
+                                      style="-fx-font-size: 13px; -fx-font-weight: bold;"/>
                             <Button text="›" onAction="#planningMoisSuivant"
                                     style="-fx-background-color: transparent; -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #475569; -fx-cursor: hand; -fx-padding: 0 6;"/>
                         </HBox>
@@ -328,13 +330,13 @@
                         <HBox alignment="CENTER_LEFT" spacing="8.0"
                               style="-fx-background-color: white; -fx-border-color: #E2E8F0; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 6 12;">
                             <Label text="⌖ Région :" style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
-                            <ComboBox fx:id="cbPlanningRegion" prefWidth="210.0"/>
+                            <ComboBox fx:id="cbPlanningRegion" prefWidth="205.0"/>
                         </HBox>
 
                         <HBox alignment="CENTER_LEFT" spacing="8.0"
                               style="-fx-background-color: white; -fx-border-color: #E2E8F0; -fx-border-radius: 10; -fx-background-radius: 10; -fx-padding: 6 12;">
                             <Label text="🌿 Cultures :" style="-fx-font-size: 13px; -fx-text-fill: #64748B;"/>
-                            <ComboBox fx:id="cbPlanningCulture" prefWidth="230.0"/>
+                            <ComboBox fx:id="cbPlanningCulture" prefWidth="215.0"/>
                         </HBox>
 
                         <Region HBox.hgrow="ALWAYS"/>
@@ -343,24 +345,17 @@
                                 style="-fx-background-color: #1E293B; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-padding: 10 18; -fx-cursor: hand;"/>
                     </HBox>
 
-                    <!-- Calendrier (diagramme de Gantt) -->
-                    <VBox style="-fx-background-color: white; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
-                        <HBox alignment="CENTER_LEFT" spacing="10.0" style="-fx-padding: 16 18;">
+                    <!-- Calendrier (diagramme de Gantt) agrandi pour occuper toute la page -->
+                    <VBox VBox.vgrow="ALWAYS" minHeight="540.0"
+                          style="-fx-background-color: white; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
+                        <HBox alignment="CENTER_LEFT" spacing="10.0" style="-fx-padding: 18 20;">
                             <Label fx:id="lblTitreCalendrier" text="Vue Calendrier"
                                    style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
                             <Region HBox.hgrow="ALWAYS"/>
                             <Label text="Semaine :" style="-fx-font-size: 12px; -fx-text-fill: #94A3B8;"/>
                             <HBox fx:id="boxSemaines" spacing="6.0" alignment="CENTER_LEFT"/>
                         </HBox>
-                        <VBox fx:id="boxCalendrierPlanning" spacing="0"/>
-                    </VBox>
-
-                    <!-- Alertes de fin de mission / rotation -->
-                    <VBox spacing="14.0" style="-fx-background-color: white; -fx-padding: 22; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
-                        <Label text="Alertes de Fin de Mission &amp; Redéploiement" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #0F172A;"/>
-                        <Label text="Missions qui se terminent dans les 7 prochains jours : recommandez une rotation des ouvriers."
-                               style="-fx-font-size: 12px; -fx-text-fill: #64748B;"/>
-                        <VBox fx:id="boxAlertesRotation" spacing="12.0"/>
+                        <VBox fx:id="boxCalendrierPlanning" spacing="0" VBox.vgrow="ALWAYS"/>
                     </VBox>
                 </VBox>
             </ScrollPane>
