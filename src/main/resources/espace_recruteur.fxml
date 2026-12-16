@@ -345,8 +345,8 @@
                                 style="-fx-background-color: #1E293B; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-padding: 10 18; -fx-cursor: hand;"/>
                     </HBox>
 
-                    <!-- Calendrier (diagramme de Gantt) agrandi pour occuper toute la page -->
-                    <VBox VBox.vgrow="ALWAYS" minHeight="540.0"
+                    <!-- Calendrier (diagramme de Gantt) avec scroll interne + Légende fixe en bas -->
+                    <VBox fx:id="carteCalendrier" VBox.vgrow="ALWAYS" prefHeight="540.0" maxHeight="560.0"
                           style="-fx-background-color: white; -fx-background-radius: 12; -fx-border-color: #E2E8F0; -fx-border-radius: 12;">
                         <HBox alignment="CENTER_LEFT" spacing="10.0" style="-fx-padding: 18 20;">
                             <Label fx:id="lblTitreCalendrier" text="Vue Calendrier"
@@ -355,7 +355,12 @@
                             <Label text="Semaine :" style="-fx-font-size: 12px; -fx-text-fill: #94A3B8;"/>
                             <HBox fx:id="boxSemaines" spacing="6.0" alignment="CENTER_LEFT"/>
                         </HBox>
-                        <VBox fx:id="boxCalendrierPlanning" spacing="0" VBox.vgrow="ALWAYS"/>
+                        <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS"
+                                    style="-fx-background-color: transparent; -fx-background: white; -fx-border-color: transparent;">
+                            <content>
+                                <VBox fx:id="boxCalendrierPlanning" spacing="0"/>
+                            </content>
+                        </ScrollPane>
                     </VBox>
                 </VBox>
             </ScrollPane>

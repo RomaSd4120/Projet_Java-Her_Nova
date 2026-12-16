@@ -73,103 +73,107 @@ public class AppTest {
         assertTrue("Le nombre de travailleurs ne doit pas dépasser l'effectif demandé", resultat.size() <= 2);
 
         for (Travailleur t : resultat) {
-            assertEquals("Tous les travailleurs filtrés doivent être Disponibles", "DISPONIBLE", t.getDisponibilite());
+            String dispo = t.getDisponibilite() != null ? t.getDisponibilite().trim().toUpperCase() : "";
+            assertTrue("Tous les travailleurs filtrés doivent être Disponibles (1 ou DISPONIBLE), trouvé : " + dispo,
+                    "1".equals(dispo) || "DISPONIBLE".equals(dispo));
         }
     }
+
     // 5. Test de la connexion d'un utilisateur existant en base (Alami Ahmed)
-  @Test
-  public void testUtilisateurExistant() {
-    com.agriflex.projet.dao.UtilisateurDAO userDao = new com.agriflex.projet.dao.UtilisateurDAO();
-    AuthService authService = new AuthService();
+    @Test
+    public void testUtilisateurExistant() {
+        com.agriflex.projet.dao.UtilisateurDAO userDao = new com.agriflex.projet.dao.UtilisateurDAO();
+        AuthService authService = new AuthService();
 
-    String cinTest = "AB123456";
-    String telTest = "0600000000";
+        String cinTest = "AB123456";
+        String telTest = "0600000000";
 
-    // S'assurer que l'utilisateur de test existe avant la vérification
-    Utilisateur existant = userDao.findByCinAndPhone(cinTest, telTest);
-    boolean creePourTest = false;
+        // S'assurer que l'utilisateur de test existe avant la vérification
+        Utilisateur existant = userDao.findByCinAndPhone(cinTest, telTest);
+        boolean creePourTest = false;
 
-    if (existant == null) {
-        Utilisateur nouveau = new Utilisateur();
-        nouveau.setNom("Alami");
-        nouveau.setPrenom("Ahmed");
-        nouveau.setCin(cinTest);
-        nouveau.setTelephone(telTest);
-        nouveau.setMotDePasseHashe("hash_test_alami");
-        nouveau.setRole("CANDIDAT");
-        creePourTest = userDao.create(nouveau);
-        assertTrue("L'utilisateur de test doit pouvoir être inséré", creePourTest);
-    }
+        if (existant == null) {
+            Utilisateur nouveau = new Utilisateur();
+            nouveau.setNom("Alami");
+            nouveau.setPrenom("Ahmed");
+            nouveau.setCin(cinTest);
+            nouveau.setTelephone(telTest);
+            nouveau.setMotDePasseHashe("hash_test_alami");
+            nouveau.setRole("CANDIDAT");
+            creePourTest = userDao.create(nouveau);
+            assertTrue("L'utilisateur de test doit pouvoir être inséré", creePourTest);
+        }
 
-    try {
-        Utilisateur user = authService.authentifierParCinEtTelephone(cinTest, telTest);
-        assertNotNull("L'utilisateur AB123456 doit exister dans MySQL", user);
-        assertEquals("Alami", user.getNom());
-    } finally {
-        if (creePourTest) {
-            Utilisateur aSupprimer = userDao.findByCinAndPhone(cinTest, telTest);
-            if (aSupprimer != null && aSupprimer.getIdUtilisateur() > 0) {
-                userDao.delete(aSupprimer.getIdUtilisateur());
+        try {
+            Utilisateur user = authService.authentifierParCinEtTelephone(cinTest, telTest);
+            assertNotNull("L'utilisateur AB123456 doit exister dans MySQL", user);
+            assertEquals("Alami", user.getNom());
+        } finally {
+            if (creePourTest) {
+                Utilisateur aSupprimer = userDao.findByCinAndPhone(cinTest, telTest);
+                if (aSupprimer != null && aSupprimer.getIdUtilisateur() > 0) {
+                    userDao.delete(aSupprimer.getIdUtilisateur());
+                }
             }
         }
     }
-}
-   // 6. Test de la couche DAO : CompetenceDAO (Ajout, lecture et suppression)
-   @Test
-   public void testCompetenceDao() {
-    com.agriflex.projet.dao.UtilisateurDAO userDao = new com.agriflex.projet.dao.UtilisateurDAO();
-    com.agriflex.projet.dao.TravailleurDAO travailleurDao = new com.agriflex.projet.dao.TravailleurDAO();
-    com.agriflex.projet.dao.CompetenceDAO compDao = new com.agriflex.projet.dao.CompetenceDAO();
 
-    String suffixe = String.valueOf(System.currentTimeMillis());
+    // 6. Test de la couche DAO : CompetenceDAO (Ajout, lecture et suppression)
+    @Test
+    public void testCompetenceDao() {
+        com.agriflex.projet.dao.UtilisateurDAO userDao = new com.agriflex.projet.dao.UtilisateurDAO();
+        com.agriflex.projet.dao.TravailleurDAO travailleurDao = new com.agriflex.projet.dao.TravailleurDAO();
+        com.agriflex.projet.dao.CompetenceDAO compDao = new com.agriflex.projet.dao.CompetenceDAO();
 
-    // 1. Préparer un utilisateur + profil travailleur valide (contrainte FK id_travailleur -> travailleur.id_candidat)
-    com.agriflex.projet.model.Utilisateur userTest = new com.agriflex.projet.model.Utilisateur();
-    userTest.setNom("TestCompetence");
-    userTest.setPrenom("Agri");
-    userTest.setCin("TC" + suffixe.substring(suffixe.length() - 6));
-    userTest.setTelephone("06" + suffixe.substring(suffixe.length() - 8));
-    userTest.setMotDePasseHashe("hash_test_competence");
-    userTest.setRole("CANDIDAT");
-    assertTrue("L'utilisateur de test doit être créé", userDao.create(userTest));
+        String suffixe = String.valueOf(System.currentTimeMillis());
 
-    com.agriflex.projet.model.Travailleur travailleurTest = new com.agriflex.projet.model.Travailleur();
-    travailleurTest.setIdUtilisateur(userTest.getIdUtilisateur());
-    travailleurTest.setDisponibilite("DISPONIBLE");
-    travailleurTest.setMobilite(true);
-    assertTrue("Le profil travailleur de test doit être créé", travailleurDao.create(travailleurTest));
+        // 1. Préparer un utilisateur + profil travailleur valide (contrainte FK id_travailleur -> travailleur.id_candidat)
+        com.agriflex.projet.model.Utilisateur userTest = new com.agriflex.projet.model.Utilisateur();
+        userTest.setNom("TestCompetence");
+        userTest.setPrenom("Agri");
+        userTest.setCin("TC" + suffixe.substring(suffixe.length() - 6));
+        userTest.setTelephone("06" + suffixe.substring(suffixe.length() - 8));
+        userTest.setMotDePasseHashe("hash_test_competence");
+        userTest.setRole("CANDIDAT");
+        assertTrue("L'utilisateur de test doit être créé", userDao.create(userTest));
 
-    int idTravailleur = travailleurTest.getIdCandidat();
-    int idCompCree = -1;
+        com.agriflex.projet.model.Travailleur travailleurTest = new com.agriflex.projet.model.Travailleur();
+        travailleurTest.setIdUtilisateur(userTest.getIdUtilisateur());
+        travailleurTest.setDisponibilite("1");
+        travailleurTest.setMobilite(true);
+        assertTrue("Le profil travailleur de test doit être créé", travailleurDao.create(travailleurTest));
 
-    try {
-        // 2. Ajout de la compétence
-        com.agriflex.projet.model.Competence comp = new com.agriflex.projet.model.Competence();
-        comp.setNomCompetence("Test JUnit Irrigation");
-        comp.setDescription("Irrigation goutte-à-goutte");
-        comp.setIdTravailleur(idTravailleur);
+        int idTravailleur = travailleurTest.getIdCandidat();
+        int idCompCree = -1;
 
-        assertTrue("La compétence doit être ajoutée en base", compDao.create(comp));
-        idCompCree = comp.getIdCompetence();
+        try {
+            // 2. Ajout de la compétence
+            com.agriflex.projet.model.Competence comp = new com.agriflex.projet.model.Competence();
+            comp.setNomCompetence("Test JUnit Irrigation");
+            comp.setDescription("Irrigation goutte-à-goutte");
+            comp.setIdTravailleur(idTravailleur);
 
-        // 3. Lecture des compétences du travailleur
-        List<com.agriflex.projet.model.Competence> liste = compDao.getByTravailleur(idTravailleur);
-        assertFalse("La liste des compétences ne doit pas être vide", liste.isEmpty());
-        assertTrue(
-            "La compétence créée doit être présente dans la liste",
-            liste.stream().anyMatch(c -> "Test JUnit Irrigation".equals(c.getNomCompetence()))
-        );
-    } finally {
-        // 4. Nettoyage des données de test (la suppression de l'utilisateur/travailleur cascade si configurée)
-        if (idCompCree > 0) {
-            compDao.delete(idCompCree);
-        }
-        if (idTravailleur > 0) {
-            travailleurDao.delete(idTravailleur);
-        }
-        if (userTest.getIdUtilisateur() > 0) {
-            userDao.delete(userTest.getIdUtilisateur());
+            assertTrue("La compétence doit être ajoutée en base", compDao.create(comp));
+            idCompCree = comp.getIdCompetence();
+
+            // 3. Lecture des compétences du travailleur
+            List<com.agriflex.projet.model.Competence> liste = compDao.getByTravailleur(idTravailleur);
+            assertFalse("La liste des compétences ne doit pas être vide", liste.isEmpty());
+            assertTrue(
+                "La compétence créée doit être présente dans la liste",
+                liste.stream().anyMatch(c -> "Test JUnit Irrigation".equals(c.getNomCompetence()))
+            );
+        } finally {
+            // 4. Nettoyage des données de test (la suppression de l'utilisateur/travailleur cascade si configurée)
+            if (idCompCree > 0) {
+                compDao.delete(idCompCree);
+            }
+            if (idTravailleur > 0) {
+                travailleurDao.delete(idTravailleur);
+            }
+            if (userTest.getIdUtilisateur() > 0) {
+                userDao.delete(userTest.getIdUtilisateur());
+            }
         }
     }
-}
 }

@@ -99,11 +99,17 @@
 
                         <!-- CARTE A : PROFIL AUDIO -->
                         <VBox spacing="12.0" styleClass="card">
-                            <Label text=" Mon Profil Audio " styleClass="section-title"/>
+                            <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                <Label text=" Mon Profil Audio " styleClass="section-title"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Label fx:id="lblBadgeVocalEnvoye" text="✓ Envoyé aux recruteurs"
+                                       visible="false" managed="false"
+                                       style="-fx-background-color: #DCFCE7; -fx-text-fill: #15803D; -fx-font-weight: bold; -fx-font-size: 12px; -fx-background-radius: 20; -fx-padding: 4 12;"/>
+                            </HBox>
                             <Label text="Enregistrez un court message vocal pour présenter votre expérience agricole aux recruteurs."
                                    style="-fx-text-fill: #6B7280; -fx-font-size: 13px;"/>
 
-                            <HBox spacing="12.0" alignment="CENTER_LEFT"
+                            <HBox spacing="10.0" alignment="CENTER_LEFT"
                                   style="-fx-background-color: #F7F9F8; -fx-padding: 10 18 10 18; -fx-background-radius: 30; -fx-border-color: #D1E2DD; -fx-border-radius: 30;">
                                 <Button fx:id="btnSupprimerAudio" text="🗑" onAction="#handleSupprimerAudio"
                                         visible="false" managed="false"
@@ -124,6 +130,10 @@
                                 <Button fx:id="btnEcouterAudio" text="▶ Écouter" onAction="#handleEcouterAudio"
                                         visible="false" managed="false"
                                         styleClass="btn-primary" style="-fx-background-radius: 20; -fx-padding: 8 16;"/>
+
+                                <Button fx:id="btnEnvoyerAudio" text="✓ Envoyer" onAction="#handleEnvoyerAudio"
+                                        visible="false" managed="false"
+                                        style="-fx-background-color: #15803D; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 20; -fx-padding: 8 16; -fx-cursor: hand;"/>
 
                                 <Button fx:id="btnEnregistrerAudio" text="🎙 Enregistrer ma voix" onAction="#handleEnregistrerAudio"
                                         styleClass="btn-secondary" style="-fx-background-radius: 25; -fx-padding: 8 18;"/>
